@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # workflows/form_mgx.nf is bioBakery's workflows/mgx.nf from the pinned
 # submodule, plus workflows/form_mgx.patch, with its includes pointed into
-# biobakery/. The patch adds emits that FORM reads (cleaned reads, KneadData's
-# read-count table, HUMAnN tables) and that upstream MGX does not have yet.
-# Everything else is bioBakery's code, so a submodule bump must regenerate it.
+# biobakery/. The patch adds two emits FORM reads and upstream MGX lacks:
+# cleaned reads and KneadData's read-count table. A submodule bump must
+# regenerate it.
 #
 #   tests/check_form_mgx.sh         fail if form_mgx.nf differs from what it should be
 #   tests/check_form_mgx.sh --fix   rewrite form_mgx.nf (after a submodule bump)
@@ -17,6 +17,7 @@ src=biobakery/workflows/mgx.nf
 patchfile=workflows/form_mgx.patch
 out=workflows/form_mgx.nf
 [[ -f "$src" ]] || { echo "biobakery/ is empty: run git submodule update --init"; exit 1; }
+[[ -s "$patchfile" ]] || { echo "$patchfile is empty"; exit 1; }
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT

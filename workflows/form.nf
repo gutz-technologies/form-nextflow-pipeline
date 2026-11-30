@@ -6,7 +6,7 @@ include { MEDI } from '../subworkflows/medi.nf'
 include { KNEADDATA_CHECKSUMS } from '../modules/kneaddata/checksums.nf'
 
 // bioBakery MGX, then MEDI on the reads MGX hands back. form_mgx.nf is
-// bioBakery's mgx.nf plus emits FORM needs; see tests/check_form_mgx.sh.
+// bioBakery's mgx.nf plus two emits; see tests/check_form_mgx.sh.
 workflow FORM {
 
     main:

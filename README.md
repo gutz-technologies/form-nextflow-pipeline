@@ -319,9 +319,9 @@ tests/check_form_mgx.sh --fix   # regenerate workflows/form_mgx.nf
 ```
 
 FORM runs `workflows/form_mgx.nf`, not `biobakery/workflows/mgx.nf`.
-It's upstream's file plus `workflows/form_mgx.patch`, which adds the emits FORM
-reads (cleaned reads, KneadData's read-count table, HUMAnN tables). Upstream
-`main` does not emit them yet. CI fails if the copy drifts from the submodule.
+It's upstream's file plus `workflows/form_mgx.patch`, which adds two emits FORM
+reads and upstream `main` lacks: cleaned reads and KneadData's read-count table.
+CI fails if the copy drifts from the submodule.
 
 ## Tests
 

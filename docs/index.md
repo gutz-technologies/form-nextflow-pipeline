@@ -44,9 +44,9 @@ downloadable manifest.
 
 This first inventory was recorded on **2026-11-19** while the upstream input
 and read-export interfaces were being updated. FORM currently pins bioBakery
-to upstream `main` at `fd1a3dfd21b570c6ead758505e10437f66bf6608`, and runs it
-through `workflows/form_mgx.nf` (upstream `mgx.nf` plus the emits FORM reads). The inspected DNAnexus images
-are candidates from the neighboring deployment, not a validated FORM release.
+to upstream `main` at `fd1a3dfd21b570c6ead758505e10437f66bf6608`, run through
+`workflows/form_mgx.nf` (upstream `mgx.nf` plus two emits). The inspected
+DNAnexus images are candidates from the neighboring deployment, not a validated FORM release.
 
 - [Software versions](reference/versions.md) distinguishes installed versions,
   recipe constraints, source commits, and image tags.
