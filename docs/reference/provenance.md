@@ -11,7 +11,8 @@ needs all four.
 | FORM source | Manifest version and bioBakery gitlink | Upstream changes and DNAnexus integration are still pending |
 | Candidate images | Local image IDs, registry digests where available, platform, Conda metadata, and Python distribution versions | These are locally inspected candidates, not proof of a deployed FORM run |
 | Neighboring source files | SHA256 of helper and container recipe snapshots | Some recipes are local/untracked work; the checkout HEAD alone does not identify them |
-| BAQLaVa annotations | SHA256 of installed `utility_files/` assets in the inspected image | Full nucleotide/protein search references still need hashes |
+| BAQLaVa annotations | SHA256 of installed `utility_files/` assets in the inspected image | The V0.5 search-database archive and its seven members were hashed on 2026-11-30; no publisher checksum exists |
+| HUMAnN references | SHA256 of the three v4-alpha archives, their member files, and the deployed bundle, compared file by file on 2026-11-30 | Hashes are ours; the publisher posts none. The bundle has one extra, unused mapping file |
 | GBM reference | Downloaded payloads matched to pinned Git LFS SHA256 and size | Production representation has not yet been selected |
 | hg39T2T host reference | Program selection, assembly accession, download URL, archive bytes and SHA256, and six owner-provided expected file SHA256 values | The six files were rehashed against the extracted archive on 2026-11-20. The index-builder Bowtie2 version is not recorded in the index, and each production staging location still needs its own verification run |
 | omixer-rpm JAR | Downloaded 1.1 release matched the image's JAR | No registry digest was available for the local image tag |

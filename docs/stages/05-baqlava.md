@@ -35,15 +35,18 @@ the upstream source commit.
 
 | Reference | Selected identity | SHA256 |
 | --- | --- | --- |
-| Nucleotide search DB | `BAQLaVa.V0.5.nucleotide` | **Pending** — `baqlava-nucleotide` |
-| Protein search DB | `BAQLaVa.V0.5.protein` | **Pending** — `baqlava-protein` |
+| Nucleotide search DB | `BAQLaVa.V0.5.nucleotide` | Archive `932e37964aa0def395e5c720394d55ba479624cf4976228ca49b6fdf9e50f71e` — `baqlava-nucleotide` |
+| Protein search DB | `BAQLaVa.V0.5.protein` | Same archive — `baqlava-protein` |
 | Bundled annotation/taxonomy tables | `baqlava/utility_files/` in the inspected image | See [BAQLaVa checksums](../reference/databases.md#baqlava) |
-| Bacterial depletion references | HUMAnN nucleotide, protein, and mapping trees | Same pending identities as the [HUMAnN references](04-humann.md#databases-and-sources) |
+| Bacterial depletion references | HUMAnN nucleotide, protein, and mapping trees | Same verified archives as the [HUMAnN references](04-humann.md#databases-and-sources) |
 
 The pinned BAQLaVa setup script names
 `https://huttenhower.sph.harvard.edu/baqlava-db/databases.V0.5.tar.gz` as its full
-database download. Confirm the project copy against the chosen upstream archive
-before recording a deployment checksum. The small example databases shipped with
+database download. The deployed copy is that archive, unmodified, downloaded and
+hashed on 2026-11-30 (the publisher posts no checksum). Its seven member files
+are listed in the [BAQLaVa member manifest](../reference/checksums/baqlava-v0.5.sha256).
+The archive root is `data/`, so the databases extract to
+`<extract_to>/data/BAQLaVa.V0.5.nucleotide` and `<extract_to>/data/BAQLaVa.V0.5.protein`. The small example databases shipped with
 the source are not substitutes for the full references.
 
 ## Sources

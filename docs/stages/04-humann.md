@@ -31,21 +31,25 @@ Python distribution metadata records the replacement as `4.0.0a2`. The
 
 | Reference | Selected portable source | SHA256 |
 | --- | --- | --- |
-| Neighboring deployment bundle | Locally packaged `chocophlan-v4-201901.tar.gz` | **Pending** — `humann-bundle` |
-| ChocoPhlAn nucleotide database | [v4-alpha archive](https://huttenhower.sph.harvard.edu/humann_data/chocophlan/chocophlan.v4_alpha.tar.gz) from the pinned Hugemiler/HUMAnN downloader | **Pending** — `humann-chocophlan` |
-| UniRef90 annotated DIAMOND database | [v4-alpha EC-filtered archive](https://huttenhower.sph.harvard.edu/humann_data/uniprot/uniref_ec_filtered/uniref90_annotated_v4_alpha_ec_filtered.tar.gz) | **Pending** — `humann-uniref90` |
-| Utility mappings | [v4-alpha full-mapping archive](https://huttenhower.sph.harvard.edu/humann_data/full_mapping_v4_alpha.tar.gz) | **Pending** — `humann-mappings` |
+| Deployed bundle | `chocophlan-v4-201901.tar`, a repack of the Klepac-Ceraj lab database image layer | `bd438ecbe0d5f34c2d36427babb0267504e598cea9458fe6148cb1f74e0df8e4` — `humann-bundle` |
+| ChocoPhlAn nucleotide database | [v4-alpha archive](https://huttenhower.sph.harvard.edu/humann_data/chocophlan/chocophlan.v4_alpha.tar.gz) from the pinned Hugemiler/HUMAnN downloader | `adb42abe5b9c36b14f8b6c8cba9ec37f2de80eb27c7121c9af14823845ba08c1` — `humann-chocophlan` |
+| UniRef90 annotated DIAMOND database | [v4-alpha EC-filtered archive](https://huttenhower.sph.harvard.edu/humann_data/uniprot/uniref_ec_filtered/uniref90_annotated_v4_alpha_ec_filtered.tar.gz) | `901037d7e0cf0a1dbbda2ad70df5ce2e7decbd7d2f8740681be43131451355f2` — `humann-uniref90` |
+| Utility mappings | [v4-alpha full-mapping archive](https://huttenhower.sph.harvard.edu/humann_data/full_mapping_v4_alpha.tar.gz) | `39ec086ee209366a8c5012c22fb82248de648f34a08becddd7f33bedc26efb11` — `humann-mappings` |
 
 See the full [HUMAnN database catalog](../reference/databases.md#humann).
 The portable README route selects the three archives listed by the pinned
 HUMAnN downloader. All three URLs supported ranged downloads on 2026-11-20.
-The upstream server does not publish checksum sidecars for them. They have not
-been proven byte-identical to the neighboring local deployment bundle.
+The upstream server does not publish checksum sidecars, so the archive values
+above are our own hashes of the archives downloaded on 2026-11-30.
 
-The selected mapping set also needs byte-level provenance, especially
-`map_ko_uniref90.txt.gz` for GBMs. The neighboring configuration additionally uses
-EC and Pfam regrouping/name tables. Hash the deployed mapping tree rather than
-identifying it only by a folder name.
+On that date every file in the deployed bundle was compared with the three
+archives and matched: 30,094 ChocoPhlAn files, the UniRef90 DIAMOND database,
+and all 20 mapping files, including the EC, KO and Pfam tables. The KO regroup
+and GBMs use `map_ko_uniref90.txt.gz`
+(`88f952aef788cd44e9e75212265782739e078720159dd230e1578cd839c4426f`). The bundle
+also carries `full_mapping/map_ko-expanded_uniref90.txt.gz`, which is not in the
+published archive and is not read by bioBakery or FORM. Member lists are linked
+from the [database catalog](../reference/databases.md#humann).
 
 ## MEDI handoff
 

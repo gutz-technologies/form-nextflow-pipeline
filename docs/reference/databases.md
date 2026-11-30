@@ -12,7 +12,7 @@ Expected checksums with status `user-provided` retain their supplied provenance;
 `measured` records were hashed during inspection.
 The software inventory was recorded on **2026-11-19**. The database inventory
 was updated on **2026-11-20** after the host archive verification and download
-link audit. Every direct resource link on this page returned HTTP 200 or 206 in
+link audit, and on **2026-11-30** with the HUMAnN and BAQLaVa archive hashes. Every direct resource link on this page returned HTTP 200 or 206 in
 a ranged GET during that audit. They describe the candidate deployment, not a
 validated FORM release.
 
@@ -70,21 +70,34 @@ recipes are legacy configuration, not the FORM reference.
 
 | Artifact ID | Reference / version | Direct download | SHA256 |
 | --- | --- | --- | --- |
-| `humann-bundle` | Neighboring packaged bundle — chocophlan-v4-201901 packaging label | Local packaging; equality to the portable archives is unresolved | **Pending** |
-| `humann-chocophlan` | ChocoPhlAn nucleotide tree — selected v4-alpha archive | [Download](https://huttenhower.sph.harvard.edu/humann_data/chocophlan/chocophlan.v4_alpha.tar.gz) | **Pending; no publisher sidecar** |
-| `humann-uniref90` | Annotated UniRef90 DIAMOND tree — selected v4-alpha EC-filtered archive | [Download](https://huttenhower.sph.harvard.edu/humann_data/uniprot/uniref_ec_filtered/uniref90_annotated_v4_alpha_ec_filtered.tar.gz) | **Pending; no publisher sidecar** |
-| `humann-mappings` | HUMAnN utility mappings including UniRef90-to-KO — selected v4-alpha full mapping | [Download](https://huttenhower.sph.harvard.edu/humann_data/full_mapping_v4_alpha.tar.gz) | **Pending; no publisher sidecar** |
+| `humann-bundle` | Deployed bundle `chocophlan-v4-201901.tar` — the three archives below plus one unused extra file (see note) | Repack of the `klepac-ceraj-lab/humann:4.0.0-experimental-chocophlan-v4-201901-r1` image layer | `bd438ecbe0d5f34c2d36427babb0267504e598cea9458fe6148cb1f74e0df8e4` |
+| `humann-chocophlan` | ChocoPhlAn nucleotide tree — v4-alpha archive (30,094 files) | [Download](https://huttenhower.sph.harvard.edu/humann_data/chocophlan/chocophlan.v4_alpha.tar.gz) | `adb42abe5b9c36b14f8b6c8cba9ec37f2de80eb27c7121c9af14823845ba08c1` |
+| `humann-uniref90` | Annotated UniRef90 DIAMOND tree — v4-alpha EC-filtered archive | [Download](https://huttenhower.sph.harvard.edu/humann_data/uniprot/uniref_ec_filtered/uniref90_annotated_v4_alpha_ec_filtered.tar.gz) | `901037d7e0cf0a1dbbda2ad70df5ce2e7decbd7d2f8740681be43131451355f2` ([members](checksums/humann-uniref90-v4-alpha-ec-filtered.sha256)) |
+| `humann-mappings` | HUMAnN utility mappings including UniRef90-to-KO — v4-alpha full mapping (20 files) | [Download](https://huttenhower.sph.harvard.edu/humann_data/full_mapping_v4_alpha.tar.gz) | `39ec086ee209366a8c5012c22fb82248de648f34a08becddd7f33bedc26efb11` ([members](checksums/humann-full-mapping-v4-alpha.sha256)) |
+
+The HUMAnN publisher posts no checksums, so the three archive values above are
+our own hashes of the archives downloaded on 2026-11-30. On that date every file
+in the deployed `humann-bundle` was compared with them: `chocophlan/` matches
+30,094 of 30,094 files, `uniref90_annotated/` matches 1 of 1, and `full_mapping/`
+matches 20 of 20. The bundle has one extra file,
+`full_mapping/map_ko-expanded_uniref90.txt.gz`
+(`4691ba98e6126be56482ad6ea9487bde0288a6212eb6f218edb6ae708e99b579`), which is not
+in the published archive and which neither bioBakery nor FORM reads. The KO
+regroup and GBMs read `map_ko_uniref90.txt.gz`
+(`88f952aef788cd44e9e75212265782739e078720159dd230e1578cd839c4426f`), identical to
+the published file. The 30,094-line ChocoPhlAn member list is not committed; its
+digest is in the [JSON inventory](database-inventory.json).
 
 ## BAQLaVa
 
 | Artifact ID | Reference / version | Direct download | SHA256 |
 | --- | --- | --- | --- |
-| `humann-bundle` | Neighboring packaged bundle — chocophlan-v4-201901 packaging label | Local packaging; equality to the portable archives is unresolved | **Pending** |
-| `humann-chocophlan` | ChocoPhlAn nucleotide tree — selected v4-alpha archive | [Download](https://huttenhower.sph.harvard.edu/humann_data/chocophlan/chocophlan.v4_alpha.tar.gz) | **Pending; no publisher sidecar** |
-| `humann-uniref90` | Annotated UniRef90 DIAMOND tree — selected v4-alpha EC-filtered archive | [Download](https://huttenhower.sph.harvard.edu/humann_data/uniprot/uniref_ec_filtered/uniref90_annotated_v4_alpha_ec_filtered.tar.gz) | **Pending; no publisher sidecar** |
-| `humann-mappings` | HUMAnN utility mappings including UniRef90-to-KO — selected v4-alpha full mapping | [Download](https://huttenhower.sph.harvard.edu/humann_data/full_mapping_v4_alpha.tar.gz) | **Pending; no publisher sidecar** |
-| `baqlava-nucleotide` | BAQLaVa nucleotide search database — V0.5 | [Source](https://huttenhower.sph.harvard.edu/baqlava-db/databases.V0.5.tar.gz) | **Pending** |
-| `baqlava-protein` | BAQLaVa protein search database — V0.5 | [Source](https://huttenhower.sph.harvard.edu/baqlava-db/databases.V0.5.tar.gz) | **Pending** |
+| `humann-bundle` | Deployed bundle `chocophlan-v4-201901.tar` — the three archives below plus one unused extra file (see note) | Repack of the `klepac-ceraj-lab/humann:4.0.0-experimental-chocophlan-v4-201901-r1` image layer | `bd438ecbe0d5f34c2d36427babb0267504e598cea9458fe6148cb1f74e0df8e4` |
+| `humann-chocophlan` | ChocoPhlAn nucleotide tree — v4-alpha archive (30,094 files) | [Download](https://huttenhower.sph.harvard.edu/humann_data/chocophlan/chocophlan.v4_alpha.tar.gz) | `adb42abe5b9c36b14f8b6c8cba9ec37f2de80eb27c7121c9af14823845ba08c1` |
+| `humann-uniref90` | Annotated UniRef90 DIAMOND tree — v4-alpha EC-filtered archive | [Download](https://huttenhower.sph.harvard.edu/humann_data/uniprot/uniref_ec_filtered/uniref90_annotated_v4_alpha_ec_filtered.tar.gz) | `901037d7e0cf0a1dbbda2ad70df5ce2e7decbd7d2f8740681be43131451355f2` ([members](checksums/humann-uniref90-v4-alpha-ec-filtered.sha256)) |
+| `humann-mappings` | HUMAnN utility mappings including UniRef90-to-KO — v4-alpha full mapping (20 files) | [Download](https://huttenhower.sph.harvard.edu/humann_data/full_mapping_v4_alpha.tar.gz) | `39ec086ee209366a8c5012c22fb82248de648f34a08becddd7f33bedc26efb11` ([members](checksums/humann-full-mapping-v4-alpha.sha256)) |
+| `baqlava-nucleotide` | BAQLaVa nucleotide search database — V0.5, in `databases.V0.5.tar.gz` | [Download](https://huttenhower.sph.harvard.edu/baqlava-db/databases.V0.5.tar.gz) | Archive `932e37964aa0def395e5c720394d55ba479624cf4976228ca49b6fdf9e50f71e` ([members](checksums/baqlava-v0.5.sha256)) |
+| `baqlava-protein` | BAQLaVa protein search database — V0.5, same archive | [Download](https://huttenhower.sph.harvard.edu/baqlava-db/databases.V0.5.tar.gz) | Archive `932e37964aa0def395e5c720394d55ba479624cf4976228ca49b6fdf9e50f71e` ([members](checksums/baqlava-v0.5.sha256)) |
 | `baqlava-baqlava-metadata-orfs` | BAQLaVa_metadata_ORFs.txt.gz — 629c744a553eb534be457050ca8b7b33f177e0da | [Source](https://raw.githubusercontent.com/biobakery/baqlava/629c744a553eb534be457050ca8b7b33f177e0da/baqlava/utility_files/BAQLaVa_metadata_ORFs.txt.gz) | `96d079ba765281493c640d74cc08e1f8be963bfd4367b934a2587a464281dc73` |
 | `baqlava-baqlava-metadata-genomes` | BAQLaVa_metadata_genomes.txt.gz — 629c744a553eb534be457050ca8b7b33f177e0da | [Source](https://raw.githubusercontent.com/biobakery/baqlava/629c744a553eb534be457050ca8b7b33f177e0da/baqlava/utility_files/BAQLaVa_metadata_genomes.txt.gz) | `ba7d54f467b5213cfbe86f4a889834d11eb3e3624102bfc8d16a86b87e934570` |
 | `baqlava-mgx-plasmid-vgbs` | MGX_plasmid_VGBs.txt — 629c744a553eb534be457050ca8b7b33f177e0da | [Source](https://raw.githubusercontent.com/biobakery/baqlava/629c744a553eb534be457050ca8b7b33f177e0da/baqlava/utility_files/MGX_plasmid_VGBs.txt) | `4e83492235aeaf83047ae5df2f2567eef6e9480647e68763cf269495fe9ddba6` |
@@ -100,7 +113,8 @@ recipes are legacy configuration, not the FORM reference.
 | `baqlava-translated-protein-reference` | translated_protein_reference.txt — 629c744a553eb534be457050ca8b7b33f177e0da | [Source](https://raw.githubusercontent.com/biobakery/baqlava/629c744a553eb534be457050ca8b7b33f177e0da/baqlava/utility_files/translated_protein_reference.txt) | `0611d16db6cca8a2c2bb04aa8ccfb5937c51092ce65f251fe266a818f4bd47b1` |
 
 Annotation checksums were measured in the inspected BAQLaVa image. The full search
-databases remain pending. Shared HUMAnN references appear here because bacterial
+databases were hashed from the upstream archive on 2026-11-30 (the publisher
+posts no checksum; our MD5 is `41d2d8db9d814b12f062b74a3af2a296`). Shared HUMAnN references appear here because bacterial
 depletion also consumes them; their checksums must agree across consumers.
 
 ## StrainPhlAn
@@ -121,7 +135,7 @@ depletion also consumes them; their checksums must agree across consumers.
 
 | Artifact ID | Reference / version | Source | SHA256 |
 | --- | --- | --- | --- |
-| `humann-mappings` | HUMAnN utility mappings including UniRef90-to-KO — selected v4-alpha full mapping | [Download](https://huttenhower.sph.harvard.edu/humann_data/full_mapping_v4_alpha.tar.gz) | **Pending; no publisher sidecar** |
+| `humann-mappings` | HUMAnN utility mappings including UniRef90-to-KO — v4-alpha full mapping (20 files) | [Download](https://huttenhower.sph.harvard.edu/humann_data/full_mapping_v4_alpha.tar.gz) | `39ec086ee209366a8c5012c22fb82248de648f34a08becddd7f33bedc26efb11` ([members](checksums/humann-full-mapping-v4-alpha.sha256)) |
 | `gbm-archive` | GBMs.zip — 21a2875d39a1b85338b9b10b5fe21eefa634fc55 | [Source](https://media.githubusercontent.com/media/raeslab/GBMs/21a2875d39a1b85338b9b10b5fe21eefa634fc55/supplementary/GBMs.zip) | `d6af41d68fced6a1f3ec3fd0dd712612bcf0bf841d26801e4fe9f0d90c33091a` |
 | `gbm-modules` | GBM.inputfile.txt — 21a2875d39a1b85338b9b10b5fe21eefa634fc55 | [Source](https://media.githubusercontent.com/media/raeslab/GBMs/21a2875d39a1b85338b9b10b5fe21eefa634fc55/supplementary/GBMs/GBM.inputfile.txt) | `50f808a781326c706a622e3e9a1da79bc6485a65f422bee171bc7743080fd232` |
 | `gbm-supplement` | Supplementary.Data.S1.txt — 21a2875d39a1b85338b9b10b5fe21eefa634fc55 | [Source](https://media.githubusercontent.com/media/raeslab/GBMs/21a2875d39a1b85338b9b10b5fe21eefa634fc55/supplementary/GBMs/Supplementary.Data.S1.txt) | `4c80595ebe1cda28cc25e26e94a913d4a1d317d130cd87f0e7fac4df3baab92e` |
