@@ -33,6 +33,8 @@ The file names are relative to the `kneaddata` directory.
 Nextflow does not put the concatenated FASTQ in this directory.
 `checksums.md5` does not list that file.
 
+Each sample's files are hashed in their own small task, and a final task
+merges the lines, so no single task stages the whole cohort's reads.
 `FORM.out.checksums` carries this file.
 The channel is empty with `--run_qc false`.
 The channel is empty with `--check_inputs_only true`.

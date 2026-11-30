@@ -28,6 +28,21 @@ if [[ ${#copies[@]} -ne 1 ]]; then
 fi
 taskdir="$(dirname "${copies[0]}")"
 
+# One hashing task per sample, each holding only that sample's FASTQ files.
+mapfile -t sample_md5s < <(find "$tmp/work" -type f -name 'sample?.md5' | sort)
+if [[ ${#sample_md5s[@]} -ne 3 ]]; then
+    echo "FAIL  expected 3 per-sample .md5 tasks, found ${#sample_md5s[@]}"
+    exit 1
+fi
+for f in "${sample_md5s[@]}"; do
+    sample="$(basename "$f" .md5)"
+    others="$(find "$(dirname "$f")" -maxdepth 1 -name '*.fastq.gz' ! -name "${sample}_*")"
+    if [[ -n "$others" ]]; then
+        echo "FAIL  $sample task staged other samples' files: $others"
+        exit 1
+    fi
+done
+
 python3 - "$published" "$taskdir" <<'PY'
 import pathlib, re, sys
 published = pathlib.Path(sys.argv[1]).read_text()
@@ -61,7 +76,9 @@ print("ok    {} checksum lines".format(len(lines)))
 PY
 
 stage="$(mktemp -d)"
-find "$taskdir" -maxdepth 1 -name '*.fastq.gz' -exec cp -L {} "$stage/" \;
+for f in "${sample_md5s[@]}"; do
+    find "$(dirname "$f")" -maxdepth 1 -name '*.fastq.gz' -exec cp -L {} "$stage/" \;
+done
 cp "$published" "$stage/checksums.md5"
 (
     cd "$stage"
