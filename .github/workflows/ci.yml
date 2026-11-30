@@ -29,6 +29,9 @@ jobs:
       - name: Symlinks into biobakery/ are complete
         run: tests/check_links.sh
 
+      - name: FORM's MGX copy matches the submodule
+        run: tests/check_form_mgx.sh
+
       - name: FORM versions match the approved lock
         run: python3 tests/check_form_version_lock.py
 

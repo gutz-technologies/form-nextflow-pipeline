@@ -12,7 +12,7 @@ for each component.
 | 1 | [Samplesheet building](stages/01-samplesheet.md) | Discover reads and construct a validated sample manifest | FORM module planned |
 | 2 | [KneadData](stages/02-kneaddata.md) | Read quality control and host depletion | Imported through bioBakery |
 | 3 | [MetaPhlAn](stages/03-metaphlan.md) | Microbial taxonomic profiles and marker alignments | Imported through bioBakery |
-| 4 | [HUMAnN](stages/04-humann.md) | Functional profiles and nucleotide-unaligned reads | Imported through bioBakery; unaligned-read export present in the pinned submodule (`48a1eaa`, `4466d89`); deployment validation pending |
+| 4 | [HUMAnN](stages/04-humann.md) | Functional profiles and nucleotide-unaligned reads | Imported through bioBakery; unaligned-read export present in the pinned submodule (`fd1a3df`, upstream `main`); deployment validation pending |
 | 5 | [BAQLaVa](stages/05-baqlava.md) | Viral profiling | Present in the pinned bioBakery submodule (optional branch); DNAnexus validation pending |
 | 6 | [StrainPhlAn](stages/06-strainphlan.md) | Cohort strain phylogenies | Present in the pinned bioBakery submodule (optional branch); DNAnexus validation pending |
 | 7 | [MEDI](stages/07-medi.md) | Food DNA and nutrient estimates | FORM modules present; DNAnexus validation pending |
@@ -44,8 +44,9 @@ downloadable manifest.
 
 This first inventory was recorded on **2026-11-19** while the upstream input
 and read-export interfaces were being updated. FORM currently pins bioBakery
-to `4466d89aeb5131dd5a99e077d61d0020028377f4`. The inspected DNAnexus images
-are candidates from the neighboring deployment, not a validated FORM release.
+to upstream `main` at `fd1a3dfd21b570c6ead758505e10437f66bf6608`, run through
+`workflows/form_mgx.nf` (upstream `mgx.nf` plus two emits). The inspected
+DNAnexus images are candidates from the neighboring deployment, not a validated FORM release.
 
 - [Software versions](reference/versions.md) distinguishes installed versions,
   recipe constraints, source commits, and image tags.

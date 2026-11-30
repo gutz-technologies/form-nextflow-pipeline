@@ -47,7 +47,7 @@ reference are recorded under [Public runtime image and checksum](../stages/02-kn
 | Component | Recorded version | Meaning |
 | --- | --- | --- |
 | FORM | `0.1.0` | Current `manifest.version` |
-| bioBakery dependency | `4466d89aeb5131dd5a99e077d61d0020028377f4` | Gitlink currently recorded by FORM; re-pin is pending |
+| bioBakery dependency | `fd1a3dfd21b570c6ead758505e10437f66bf6608` | Upstream `main` (PR #34 merged); FORM adds MGX emits via `workflows/form_mgx.nf` |
 | Nextflow minimum | `>=25.04.0` | Topic channels without the preview flag; 25.10 rejects `nextflow.preview.topic` |
 | Nextflow CI | `25.10.4` | Existing pipeline CI configuration |
 | Java CI | `21` | Existing pipeline CI configuration |
