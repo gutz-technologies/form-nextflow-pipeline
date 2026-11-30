@@ -5,8 +5,9 @@ by MetaPhlAn. It is a branch from MetaPhlAn, rather than a consumer of HUMAnN or
 BAQLaVa results.
 
 **State:** FORM exposes `--run_strain_profiling` through bioBakery. It is off by
-default and requires `--run_taxonomic_profiling true`. The pinned local route
-is not runnable as shipped; see [Known integration gaps](#known-integration-gaps).
+default and requires `--run_taxonomic_profiling true`. The `dnanexus_download`
+profile turns it on. The local route has open gaps; see
+[Known integration gaps](#known-integration-gaps).
 
 ## Software and major dependencies
 
@@ -24,8 +25,9 @@ is not runnable as shipped; see [Known integration gaps](#known-integration-gaps
 
 The MetaPhlAn image contains these tools. The
 [software inventory](../reference/software-inventory.json) records its digest
-and package builds. The local FORM profile pins this image for MetaPhlAn, but
-currently does not assign it to the two StrainPhlAn tasks.
+and package builds. Marker extraction runs inside the `metaphlan` task, so it
+uses this image under `form_docker`. The `strainphlan` tree task does not get
+an image from `form_docker`.
 
 ## Databases and sources
 
@@ -36,39 +38,44 @@ currently does not assign it to the two StrainPhlAn tasks.
 
 Use the exact `.pkl` that matches the [MetaPhlAn index](03-metaphlan.md#databases-and-sources)
 used to align the reads. Both marker extraction and tree inference need that
-file explicitly in the pinned runtime; do not rely on `latest`. The `.pkl` is a
-reference database. Pinned `sample2markers.py` reads `.sam.bz2` and writes
-per-sample `.json.bz2` consensus markers. Those markers are run outputs.
+file explicitly in the pinned runtime; do not rely on `latest`. The workflow
+passes `<metaphlan_db>/<index>.pkl` to both tools. Leave `--strainphlan_db`
+unset so the tree task uses the same file. The `.pkl` is a reference database.
+In the workflow, `sample2markers.py` reads the uncompressed MetaPhlAn SAM and
+writes one `.json.bz2` consensus marker file per sample. Those markers are run
+outputs.
 
 ## Known integration gaps
 
 | Current workflow | Required for a validated local run |
 | --- | --- |
-| `form_docker` does not select an image for `sample2markers` or `strainphlan`. | Assign the locked MetaPhlAn image to both tasks. Its tree executable is `strainphlan`, not `strainphlan.py`. |
-| The marker task expects `<sample>.pkl` and does not pass a database. The tree task uses an absent `NO_DB` placeholder. | Pass the same database `.pkl` to both tools. Normalize the marker output to `<sample>.json.bz2` and preserve the sample ID in the tree. |
-| The tree task passes obsolete flags and falls back to literal `all` if no clade is selected. | Use the pinned CLI (`-d`, `-o`, `-n`, `-c`, `--phylophlan_mode`). Require one explicit species-level genome bin (SGB), such as a `t__SGB` identifier from the pinned database, for the first validation run. |
+| `form_docker` does not select an image for the `strainphlan` tree task. Without one, the task needs `strainphlan` on the host. | Assign the locked MetaPhlAn image to `strainphlan`. Its tree executable is `strainphlan`, not `strainphlan.py`. |
+| The versions record runs `strainphlan.py --version`. The pinned release installs only `strainphlan`, so the recorded version can be empty. | Record `strainphlan --version` from the image in the run manifest. |
+| With no `--strainphlan_clades`, the task lists clades with `--print_clades_only` and builds a tree for each. It succeeds with no trees if no clade passes the filters. | Require one explicit species-level genome bin (SGB), such as a `t__SGB` identifier from the pinned database, for the first validation run. |
 | The tree file is optional in the workflow's output declaration. | Require a nonempty, parseable Newick tree for the requested clade. An output directory or consensus files alone do not prove that inference succeeded. |
+| The workflow has no reference genome input. It skips the tree task, with a warning, when fewer than four samples have markers. | Use at least four samples for a tree run, or add a supported reference input. |
 
 ## Two-sample validation target
 
-StrainPhlAn 4.2.5 requires at least **four total samples plus reference genomes**
-as input and at least **four retained entries** after marker filtering. Two
-metagenomes alone cannot produce a tree with this release.
+StrainPhlAn 4.2.5 requires at least **four total inputs** (samples plus
+reference genomes) and at least **four retained entries** after marker
+filtering. Two metagenomes alone cannot produce a tree with this release. The
+workflow also skips the tree task when fewer than four samples have markers. A
+two-sample run therefore checks marker extraction only.
 
-1. Run the production Nextflow workflow on two distinct real shotgun samples.
-   Disable unrelated branches for this check. Verify the
-   [MetaPhlAn outputs](03-metaphlan.md#expected-outputs) for both samples.
-2. Choose a shared SGB with sufficient marker coverage in both samples. Add at
-   least two distinct reference assemblies for that SGB. In the pinned CLI,
-   `-r` accepts reference FASTAs; the current FORM branch does not document a
-   supported reference input for this run. Record assembly accessions and
-   file checksums and keep the pinned tool's marker filters unchanged.
-3. After the integration gaps are fixed, require two readable `<sample>.json.bz2`
-   files under `strainphlan/markers/` and a Newick tree under
-   `strainphlan/<clade>/` with both sample IDs and at least two reference tips.
-   If either sample is filtered out, or fewer than two reference tips remain,
-   report that the fixture did not qualify. Do not count a partial run as
-   validation.
+1. Run the production Nextflow workflow on two distinct real shotgun samples
+   with `--run_strain_profiling true`. Disable unrelated branches for this
+   check. Verify the [MetaPhlAn outputs](03-metaphlan.md#expected-outputs) for
+   both samples.
+2. Require two readable `<sample>.json.bz2` files under `strainphlan/markers/`.
+   Expect a log warning that the tree task was skipped.
+3. For a tree, use at least four real samples that share an SGB with
+   sufficient marker coverage. Set `--strainphlan_clades` to that SGB and keep
+   the pinned tool's marker filters unchanged. In the pinned CLI, `-r` accepts
+   reference FASTAs, but the workflow has no supported reference input. Require
+   a Newick tree under `strainphlan/<clade>/output/` with the sample IDs as
+   tips. If fewer than four samples remain after filtering, report that the
+   fixture did not qualify. Do not count a partial run as validation.
 
 This check is pending. It would validate the local taxonomy-to-strain branch,
 not HUMAnN, BAQLaVa, MEDI, or reports.

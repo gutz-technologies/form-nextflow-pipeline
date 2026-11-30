@@ -7,7 +7,7 @@ compressed SAM alignments feed [StrainPhlAn](06-strainphlan.md).
 
 **State:** FORM runs the bioBakery MetaPhlAn module and pins the 4.2.5 image in
 `local,form_docker`. A real-sample run through all taxonomy outputs is still
-pending. See [Local run checks](#local-run-checks) for known blockers.
+pending. See [Local run checks](#local-run-checks).
 
 ## Software and major dependencies
 
@@ -67,16 +67,15 @@ index check is disabled. Record all three when validating a run.
    )
    ```
 
-3. When using Docker, make the database readable at the same absolute path
-   inside the task container. Use a read-only bind in your local launch
-   configuration. FORM passes `--metaphlan_db` as a command argument, not a
-   staged input. If the container reports a missing database, inspect the bind
-   and shard names before downloading again. For the pinned CLI, include
-   `--offline` in `--metaphlan_options` to fail instead of attempting an install.
-4. Check the species-count task. It runs even with reports disabled. The
-   pinned MetaPhlAn image does not supply `count_features.py`, and the current
-   local profile does not provide it separately. Per-sample profiles may exist
-   even if the workflow fails at this step.
+3. Leave `metaphlan_db_location` at its default, `host`. With that default,
+   the run stops early if `--metaphlan_db` does not exist. It stages the
+   directory as a task input, and Nextflow mounts staged inputs into the Docker
+   container. No extra bind is needed. If MetaPhlAn reports a missing database, inspect the shard
+   names before downloading again. For the pinned CLI, include `--offline` in
+   `--metaphlan_options` so MetaPhlAn does not check for database updates.
+4. Expect one MetaPhlAn task per sample. It writes the profile and the SAM and
+   compresses the SAM itself. A merge task then builds the cohort table. The
+   pinned bioBakery workflow has no separate MetaPhlAn species-count task.
 
 ## Expected outputs
 
@@ -84,10 +83,14 @@ Paths are relative to `--outdir`. `<index>` is the database release above.
 
 | Output | Path |
 | --- | --- |
-| Per-sample taxonomic profile | `metaphlan/<index>/<sample>_profile_<index>.tsv` |
+| Per-sample taxonomic profile | `metaphlan/<index>/<sample>_<index>_profile.tsv` |
+| Per-sample marker hits (`--mapout`) | `metaphlan/<index>/<sample>_<index>_bowtie2.tsv` |
+| Per-sample uncompressed alignment | `metaphlan/<index>/<sample>_<index>.sam` |
 | Per-sample compressed alignment | `metaphlan/bzip/<sample>_<index>.sam.bz2` |
 | Cohort abundance table | `metaphlan/merged_metaphlan_profiles.tsv` |
-| Cohort species counts | `metaphlan/merged/metaphlan_species_counts_table.tsv` |
+
+The uncompressed SAM is also published. It is much larger than the
+`.sam.bz2` copy.
 
 For a two-sample check, use two distinct real read sets. Require both
 profiles, both readable compressed alignments, and both sample IDs in the
