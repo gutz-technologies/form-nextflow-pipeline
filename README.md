@@ -315,12 +315,19 @@ next to FORM's own scripts. After bumping the submodule:
 ```bash
 git -C biobakery fetch && git -C biobakery checkout <upstream commit>
 tests/check_links.sh --fix
+tests/check_form_mgx.sh --fix   # regenerate workflows/form_mgx.nf
 ```
+
+FORM runs `workflows/form_mgx.nf`, not `biobakery/workflows/mgx.nf`.
+It's upstream's file plus `workflows/form_mgx.patch`, which adds the emits FORM
+reads (cleaned reads, KneadData's read-count table, HUMAnN tables). Upstream
+`main` does not emit them yet. CI fails if the copy drifts from the submodule.
 
 ## Tests
 
 ```bash
 tests/check_links.sh                   # bioBakery links are complete
+tests/check_form_mgx.sh                # form_mgx.nf matches the submodule
 python3 tests/check_form_version_lock.py # config and docs match the FORM lock
 tests/run_guards.sh                    # bad parameter combinations stop the run
 nextflow run tests/medi_stub.nf -stub-run -c tests/stub.config --outdir /tmp/medi-stub

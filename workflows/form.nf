@@ -1,11 +1,12 @@
 #!/usr/bin/env nextflow
 nextflow.enable.dsl=2
 
-include { MGX  } from '../biobakery/workflows/mgx.nf'
+include { MGX  } from './form_mgx.nf'
 include { MEDI } from '../subworkflows/medi.nf'
 include { KNEADDATA_CHECKSUMS } from '../modules/kneaddata/checksums.nf'
 
-// bioBakery MGX, unmodified, then MEDI on the reads MGX hands back.
+// bioBakery MGX, then MEDI on the reads MGX hands back. form_mgx.nf is
+// bioBakery's mgx.nf plus emits FORM needs; see tests/check_form_mgx.sh.
 workflow FORM {
 
     main:
