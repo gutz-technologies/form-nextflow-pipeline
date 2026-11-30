@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "recorded_on": "2026-11-20",
+  "recorded_on": "2026-11-30",
   "scope": "Documentation baseline and candidate deployment references; not a complete FORM release manifest.",
   "artifacts": [
     {
@@ -162,13 +162,21 @@
         "baqlava"
       ],
       "name": "Packaged HUMAnN reference bundle",
-      "version": "chocophlan-v4-201901 packaging label",
-      "source": "Local packaging; original input URLs and releases need confirmation",
-      "deployed_path": "tarballs/chocophlan-v4-201901.tar.gz",
-      "sha256": null,
-      "bytes": null,
-      "checksum_status": "pending",
-      "verification": "Archive bytes and checksum sidecar are not available in this checkout; DNAnexus authentication expired during inventory."
+      "version": "chocophlan-v4-201901 (repack of the Klepac-Ceraj lab HUMAnN 4 database image layer)",
+      "source": "public.ecr.aws/klepac-ceraj-lab/humann:4.0.0-experimental-chocophlan-v4-201901-r1, layer sha256:1c80aec960a6aa34d3559b0fbff8a58208f1da99b95698b28937b53db9db6c64, path /Databases/humann/chocophlan-v4-201901/",
+      "deployed_path": "humann4/releases/chocophlan-v4-201901/chocophlan-v4-201901.tar (under dnanexus_reference_folder); extracted to /Databases/humann/chocophlan-v4-201901",
+      "sha256": "bd438ecbe0d5f34c2d36427babb0267504e598cea9458fe6148cb1f74e0df8e4",
+      "bytes": 49609082880,
+      "checksum_status": "measured",
+      "verification": "Plain tar repacked byte-for-byte from the image layer on 2026-11-25 and hashed. On 2026-11-30 every member was compared with the three published v4-alpha archives: chocophlan/ matches chocophlan.v4_alpha.tar.gz (30,094 of 30,094 files), uniref90_annotated/ matches uniref90_annotated_v4_alpha_ec_filtered.tar.gz (1 of 1), and full_mapping/ matches full_mapping_v4_alpha.tar.gz (20 of 20). The bundle has one extra file, full_mapping/map_ko-expanded_uniref90.txt.gz (sha256 4691ba98e6126be56482ad6ea9487bde0288a6212eb6f218edb6ae708e99b579), which is not in the published archive and which neither bioBakery nor FORM reads.",
+      "member_count": 30116,
+      "extra_members": [
+        {
+          "path": "full_mapping/map_ko-expanded_uniref90.txt.gz",
+          "sha256": "4691ba98e6126be56482ad6ea9487bde0288a6212eb6f218edb6ae708e99b579",
+          "used": false
+        }
+      ]
     },
     {
       "id": "humann-chocophlan",
@@ -180,10 +188,13 @@
       "version": "v4 alpha; selected portable archive",
       "source": "https://huttenhower.sph.harvard.edu/humann_data/chocophlan/chocophlan.v4_alpha.tar.gz",
       "deployed_path": "/Databases/humann/chocophlan-v4-201901/chocophlan",
-      "sha256": null,
-      "bytes": null,
-      "checksum_status": "pending",
-      "verification": "Public source from the pinned HUMAnN downloader supported ranged download on 2026-11-20. No checksum sidecar is published; equality to the neighboring local bundle remains pending."
+      "sha256": "adb42abe5b9c36b14f8b6c8cba9ec37f2de80eb27c7121c9af14823845ba08c1",
+      "bytes": 44827960191,
+      "checksum_status": "measured",
+      "verification": "The publisher posts no checksum, so this is our own hash of the archive downloaded on 2026-11-30. All 30,094 member files are identical to chocophlan/ in the humann-bundle. The 30,094-line member manifest is not committed; its sha256 is recorded and it can be regenerated from the archive.",
+      "member_count": 30094,
+      "member_manifest_sha256": "ef54acbf6752f8870b27b0c95d220d629db0fd6dbc2dca44b6213b3e5c5f388a",
+      "member_manifest_format": "sha256sum lines (hash, two spaces, member path relative to the archive root), sorted with LC_ALL=C sort -k2"
     },
     {
       "id": "humann-uniref90",
@@ -195,10 +206,13 @@
       "version": "v4 alpha EC-filtered; selected portable archive",
       "source": "https://huttenhower.sph.harvard.edu/humann_data/uniprot/uniref_ec_filtered/uniref90_annotated_v4_alpha_ec_filtered.tar.gz",
       "deployed_path": "/Databases/humann/chocophlan-v4-201901/uniref90_annotated",
-      "sha256": null,
-      "bytes": null,
-      "checksum_status": "pending",
-      "verification": "Public source from the pinned HUMAnN downloader supported ranged download on 2026-11-20. No checksum sidecar is published; equality to the neighboring local bundle remains pending."
+      "sha256": "901037d7e0cf0a1dbbda2ad70df5ce2e7decbd7d2f8740681be43131451355f2",
+      "bytes": 935489519,
+      "checksum_status": "measured",
+      "verification": "The publisher posts no checksum, so this is our own hash of the archive downloaded on 2026-11-30. Its one member, humann4_protein_database_filtered_v2019_06.dmnd, is identical to uniref90_annotated/ in the humann-bundle.",
+      "member_count": 1,
+      "checksum_manifest": "checksums/humann-uniref90-v4-alpha-ec-filtered.sha256",
+      "checksum_manifest_sha256": "1bbe4e4378bfed45bafe809fc8bd01b18ba22c97061a836c2497eb32ea6d223d"
     },
     {
       "id": "humann-mappings",
@@ -211,10 +225,13 @@
       "version": "v4 alpha full mapping; selected portable archive",
       "source": "https://huttenhower.sph.harvard.edu/humann_data/full_mapping_v4_alpha.tar.gz",
       "deployed_path": "/Databases/humann/chocophlan-v4-201901/full_mapping",
-      "sha256": null,
-      "bytes": null,
-      "checksum_status": "pending",
-      "verification": "Public source from the pinned HUMAnN downloader supported ranged download on 2026-11-20. No checksum sidecar is published; verify the full tree including EC/KO/Pfam tables."
+      "sha256": "39ec086ee209366a8c5012c22fb82248de648f34a08becddd7f33bedc26efb11",
+      "bytes": 2820250341,
+      "checksum_status": "measured",
+      "verification": "The publisher posts no checksum, so this is our own hash of the archive downloaded on 2026-11-30. All 20 members are identical to full_mapping/ in the humann-bundle, including map_ko_uniref90.txt.gz (sha256 88f952aef788cd44e9e75212265782739e078720159dd230e1578cd839c4426f), which the KO regroup and GBMs use.",
+      "member_count": 20,
+      "checksum_manifest": "checksums/humann-full-mapping-v4-alpha.sha256",
+      "checksum_manifest_sha256": "cd9241bb6c8d33815f56123ecf560e23b01b4713c893b080f53cc7f023fdd201"
     },
     {
       "id": "baqlava-nucleotide",
@@ -224,11 +241,16 @@
       "name": "BAQLaVa nucleotide search database",
       "version": "V0.5",
       "source": "https://huttenhower.sph.harvard.edu/baqlava-db/databases.V0.5.tar.gz",
-      "deployed_path": "/Databases/baqlava/BAQLaVa_v05/BAQLaVa.V0.5.nucleotide",
-      "sha256": null,
-      "bytes": null,
-      "checksum_status": "pending",
-      "verification": "Source URL comes from pinned BAQLaVa setup.py; the exact project copy has not been hashed."
+      "deployed_path": "baqlava/releases/V0.5/databases.V0.5.tar.gz (under dnanexus_reference_folder); extracted to /Databases/baqlava/V0.5/data/BAQLaVa.V0.5.nucleotide",
+      "sha256": "932e37964aa0def395e5c720394d55ba479624cf4976228ca49b6fdf9e50f71e",
+      "bytes": 1672411521,
+      "checksum_status": "measured",
+      "verification": "The publisher posts no checksum, so this is our own hash of the archive downloaded on 2026-11-30. The DNAnexus copy is the unmodified archive. Members: data/BAQLaVa.V0.5.nucleotide/ (six Bowtie2 allmarkers_201901b files) and data/BAQLaVa.V0.5.protein/BAQLaVa_ORFs_90ID_201901b.dmnd; see the member manifest.",
+      "archive_filename": "databases.V0.5.tar.gz",
+      "md5": "41d2d8db9d814b12f062b74a3af2a296",
+      "checksum_scope": "whole archive; nucleotide and protein databases ship in one archive",
+      "checksum_manifest": "checksums/baqlava-v0.5.sha256",
+      "checksum_manifest_sha256": "bd2f71a82bd460421d4125a90487b0205f8f750fc7da2f8084dc8fdfea7f1b02"
     },
     {
       "id": "baqlava-protein",
@@ -238,11 +260,16 @@
       "name": "BAQLaVa protein search database",
       "version": "V0.5",
       "source": "https://huttenhower.sph.harvard.edu/baqlava-db/databases.V0.5.tar.gz",
-      "deployed_path": "/Databases/baqlava/BAQLaVa_v05/BAQLaVa.V0.5.protein",
-      "sha256": null,
-      "bytes": null,
-      "checksum_status": "pending",
-      "verification": "Hash the archive plus extracted payloads, or an exact deployed directory manifest."
+      "deployed_path": "baqlava/releases/V0.5/databases.V0.5.tar.gz (under dnanexus_reference_folder); extracted to /Databases/baqlava/V0.5/data/BAQLaVa.V0.5.protein",
+      "sha256": "932e37964aa0def395e5c720394d55ba479624cf4976228ca49b6fdf9e50f71e",
+      "bytes": 1672411521,
+      "checksum_status": "measured",
+      "verification": "The publisher posts no checksum, so this is our own hash of the archive downloaded on 2026-11-30. The DNAnexus copy is the unmodified archive. Members: data/BAQLaVa.V0.5.nucleotide/ (six Bowtie2 allmarkers_201901b files) and data/BAQLaVa.V0.5.protein/BAQLaVa_ORFs_90ID_201901b.dmnd; see the member manifest.",
+      "archive_filename": "databases.V0.5.tar.gz",
+      "md5": "41d2d8db9d814b12f062b74a3af2a296",
+      "checksum_scope": "whole archive; nucleotide and protein databases ship in one archive",
+      "checksum_manifest": "checksums/baqlava-v0.5.sha256",
+      "checksum_manifest_sha256": "bd2f71a82bd460421d4125a90487b0205f8f750fc7da2f8084dc8fdfea7f1b02"
     },
     {
       "id": "strainphlan-markers",
