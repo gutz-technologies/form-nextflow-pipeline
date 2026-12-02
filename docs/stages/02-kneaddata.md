@@ -283,7 +283,7 @@ Hugemiler tool versions.
 | Memory | `16 GB × task.attempt`, capped by `max_memory` | **28 GB**, fixed |
 | Time | `8 h × task.attempt`, capped by `max_time` | Inherited from the generic QC selector |
 | Worker instance | Executor-dependent | `mem3_ssd2_v3_x16` |
-| Queue limit | Executor-dependent | `executor.queueSize = 50` across tasks |
+| Queue limit | Executor-dependent | `executor.queueSize = dnanexus_queue_size` (default 50) across tasks |
 | Docker UID/GID | Site-dependent | `-u $(id -u):$(id -g)` |
 | Reference placement | `host_genome` must be visible to the task | Neighboring deployment binds an in-task database directory; this is not a current FORM parameter |
 | Additional KneadData options | Empty | No tool-option override in the inspected site configs |
