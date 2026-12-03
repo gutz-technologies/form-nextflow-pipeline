@@ -272,27 +272,28 @@ TRF filtering, and Bowtie2 host depletion run without those FastQC flags.
 
 ### DNAnexus site resources and reference placement
 
-The repository does not yet contain a `dnanexus` profile. The following values
-come from an inspected neighboring deployment and are planning evidence only.
-A future FORM profile must carry the approved hg39T2T reference and the locked
-Hugemiler tool versions.
+FORM's `dnanexus_download` profile downloads references to each worker's SSD.
+Set `dnanexus_queue_size` to a positive integer in the run YAML, or pass
+`--dnanexus_queue_size` when invoking Nextflow. The limit covers submitted
+tasks across the entire run and defaults to 50.
 
-| Setting | Generic bioBakery default | Inspected DNAnexus site setting |
+| Setting | Generic bioBakery default | FORM `dnanexus_download` setting |
 | --- | --- | --- |
-| CPUs for each QC task | `8 × task.attempt`, capped by `max_cpus` | **8**, fixed; that neighboring site also supplies its own `--threads 8` override |
+| CPUs for each QC task | `8 × task.attempt`, capped by `max_cpus` | **8**, fixed |
 | Memory | `16 GB × task.attempt`, capped by `max_memory` | **28 GB**, fixed |
 | Time | `8 h × task.attempt`, capped by `max_time` | Inherited from the generic QC selector |
 | Worker instance | Executor-dependent | `mem3_ssd2_v3_x16` |
 | Queue limit | Executor-dependent | `executor.queueSize = dnanexus_queue_size` (default 50) across tasks |
 | Docker UID/GID | Site-dependent | `-u $(id -u):$(id -g)` |
-| Reference placement | `host_genome` must be visible to the task | Neighboring deployment binds an in-task database directory; this is not a current FORM parameter |
+| Reference placement | `host_genome` must be visible to the task | Downloads and binds the configured in-task database directory |
 | Additional KneadData options | Empty | No tool-option override in the inspected site configs |
 
 The generic caps are `max_cpus: 32`, `max_memory: 128.GB`, and
 `max_time: 240.h`. The fixed site CPU/memory settings do not call `check_max()`;
 lowering those generic caps alone does not lower the site's fixed requests.
 The inherited retry policy permits two retries for selected resource/signal
-exit statuses (`125, 143, 137, 104, 134, 139`); other failures use `finish`.
+exit statuses (`125, 143, 137, 104, 134, 139`) and lost workers with no exit
+status; other failures use `finish`.
 
 Reference download/bind settings govern **where** the database becomes visible.
 They do not change Bowtie2 sensitivity or the trimming/TRF defaults. Older
