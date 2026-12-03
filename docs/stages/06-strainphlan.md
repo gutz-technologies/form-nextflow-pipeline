@@ -36,8 +36,11 @@ an image from `form_docker`.
 | MetaPhlAn marker metadata `.pkl` | Must match `mpa_vOct22_CHOCOPhlAnSGB_202403` and the profiling index files | **Pending** — `strainphlan-markers` in the [database catalog](../reference/databases.md#strainphlan) |
 | Optional clade/reference genomes | Run-specific selection, if supplied | **Pending for any selected genomes**; record accessions and checksums in the run manifest |
 
-Use the exact `.pkl` that matches the [MetaPhlAn index](03-metaphlan.md#databases-and-sources)
-used to align the reads. Both marker extraction and tree inference need that
+Use the official `mpa_vOct22_CHOCOPhlAnSGB_202403` marker archive and
+Bowtie2 shards from the [MetaPhlAn database sources](03-metaphlan.md#databases-and-sources).
+Use the same release's `.pkl` when aligning reads and extracting markers.
+The image-derived corrected index duplicates all 45,872 viral reference
+entries and breaks marker extraction. Both marker extraction and tree inference need that
 file explicitly in the pinned runtime; do not rely on `latest`. The workflow
 passes `<metaphlan_db>/<index>.pkl` to both tools. Leave `--strainphlan_db`
 unset so the tree task uses the same file. The `.pkl` is a reference database.
@@ -49,7 +52,7 @@ outputs.
 
 | Current workflow | Required for a validated local run |
 | --- | --- |
-| `form_docker` does not select an image for the `strainphlan` tree task. Without one, the task needs `strainphlan` on the host. | Assign the locked MetaPhlAn image to `strainphlan`. Its tree executable is `strainphlan`, not `strainphlan.py`. |
+| `form_docker` leaves the `strainphlan` tree task on the host. | Assign the locked MetaPhlAn image to the tree task, or install the pinned environment on the host. The task resolves `strainphlan` first. |
 | The versions record runs `strainphlan.py --version`. The pinned release installs only `strainphlan`, so the recorded version can be empty. | Record `strainphlan --version` from the image in the run manifest. |
 | With no `--strainphlan_clades`, the task lists clades with `--print_clades_only` and builds a tree for each. It succeeds with no trees if no clade passes the filters. | Require one explicit species-level genome bin (SGB), such as a `t__SGB` identifier from the pinned database, for the first validation run. |
 | The tree file is optional in the workflow's output declaration. | Require a nonempty, parseable Newick tree for the requested clade. An output directory or consensus files alone do not prove that inference succeeded. |
@@ -77,8 +80,7 @@ two-sample run therefore checks marker extraction only.
    tips. If fewer than four samples remain after filtering, report that the
    fixture did not qualify. Do not count a partial run as validation.
 
-This check is pending. It would validate the local taxonomy-to-strain branch,
-not HUMAnN, BAQLaVa, MEDI, or reports.
+Local taxonomy-to-strain validation is pending.
 
 ## Sources
 

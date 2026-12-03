@@ -2,8 +2,9 @@
 
 MetaPhlAn estimates microbial taxonomic abundances and produces marker alignments.
 In FORM's shotgun workflow, MetaPhlAn consumes cleaned FASTQ files when
-KneadData is enabled. Its taxonomic profiles feed HUMAnN and BAQLaVa. Its
-compressed SAM alignments feed [StrainPhlAn](06-strainphlan.md).
+KneadData is enabled. Its taxonomic profiles feed HUMAnN and BAQLaVa. When
+strain profiling is enabled, MetaPhlAn's task uses the uncompressed SAM
+to produce consensus markers for [StrainPhlAn](06-strainphlan.md).
 
 **State:** FORM runs the bioBakery MetaPhlAn module and pins the 4.2.5 image in
 `local,form_docker`. A real-sample run through all taxonomy outputs is still
@@ -48,6 +49,13 @@ locks them to MetaPhlAn 4.2.5, `mpa_vOct22_CHOCOPhlAnSGB_202403`, and
 `metaphlan_v4`. The run refuses another MetaPhlAn index unless the explicit FORM
 index check is disabled. Record all three when validating a run.
 
+Use the two official distributor archives above for local runs and for the
+database staged by `dnanexus_download`. Keep the `.pkl` and Bowtie2 shards from
+that release together. The image-derived corrected index duplicates all
+45,872 viral reference entries and causes StrainPhlAn's `sample2markers.py`
+to fail. The index basename alone cannot distinguish these bundles, so verify
+the distributor MD5s before extraction.
+
 ## Local run checks
 
 1. Download both archives and check each distributor MD5 before extraction.
@@ -70,7 +78,7 @@ index check is disabled. Record all three when validating a run.
 3. Leave `metaphlan_db_location` at its default, `host`. With that default,
    the run stops early if `--metaphlan_db` does not exist. It stages the
    directory as a task input, and Nextflow mounts staged inputs into the Docker
-   container. No extra bind is needed. If MetaPhlAn reports a missing database, inspect the shard
+   container. If MetaPhlAn reports a missing database, inspect the shard
    names before downloading again. For the pinned CLI, include `--offline` in
    `--metaphlan_options` so MetaPhlAn does not check for database updates.
 4. Expect one MetaPhlAn task per sample. It writes the profile and the SAM and
