@@ -54,8 +54,8 @@ DNAnexus images are candidates from the neighboring deployment, not a validated 
   including explicit gaps where the exact deployed bytes are unavailable.
 - [Provenance and verification](reference/provenance.md) explains how to reproduce
   the inventory and fill those gaps.
-- [DNAnexus interface](reference/dnanexus.md) describes the single `dnanexus`
-  profile and the reads-folder/YAML launch interface.
+- [DNAnexus interface](reference/dnanexus.md) describes the
+  `dnanexus_download` profile, spot sizing, and the reads-folder/YAML launch interface.
 
 Historical implementation decisions remain under [Design history](specs/index.md).
 

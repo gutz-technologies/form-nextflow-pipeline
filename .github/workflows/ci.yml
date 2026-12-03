@@ -41,6 +41,7 @@ jobs:
             echo "== -profile $profile"
             nextflow config -profile "$profile" > /dev/null
           done
+          nextflow -c conf/dnanexus_spot.config config -profile dnanexus_download > /dev/null
 
       - name: MGX + MEDI wiring (-preview, both MEDI inputs)
         run: |
