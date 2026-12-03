@@ -30,13 +30,17 @@ def publishedKneaddataFastqs(meta, reads) {
     def dir = readPath(reads).parent
     def sample = meta.id.toString()
     if (meta.paired_end) {
-        return ['paired_1', 'paired_2', 'unmatched_1', 'unmatched_2']
-            .collect { kind -> dir.resolve("${sample}_kneaddata_${kind}.fastq.gz") }
-            .findAll { it.exists() }
+        // KneadData concatenates all four files before emitting the cleaned read.
+        def expected = ['paired_1', 'paired_2', 'unmatched_1', 'unmatched_2']
+            .collect { kind -> dir.resolve("${sample}_kneaddata_${kind}.fastq.gz".toString()) }
+        def missing = expected.findAll { !it.exists() }
+        if (missing)
+            error "ERROR: Missing KneadData FASTQs for ${sample}: ${missing.collect { it.name }.join(', ')}"
+        return expected
     }
     def prefix = "${sample}_kneaddata"
     return (dir.listFiles() ?: [])
-        .findAll { f -> f.name.startsWith(prefix) && f.name.endsWith('.fastq.gz') }
+        .findAll { f -> f.name.startsWith(prefix) && f.name.endsWith('.fastq.gz') && f.isFile() }
 }
 
 process kneaddata_md5 {
