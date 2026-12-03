@@ -23,22 +23,24 @@ def readPath(reads) {
     return file(reads)
 }
 
+// Paths are built with resolve(), never "${dir}/name": a remote work dir
+// (dx://, s3://) loses its scheme when turned into a string, and file() then
+// looks on the local disk.
 def publishedKneaddataFastqs(meta, reads) {
-    def readFile = readPath(reads)
-    def dir = readFile.parent
+    def dir = readPath(reads).parent
     def sample = meta.id.toString()
     if (meta.paired_end) {
-        return ['paired_1', 'paired_2', 'unmatched_1', 'unmatched_2']
-            .collect { kind -> file("${dir}/${sample}_kneaddata_${kind}.fastq.gz") }
-            .findAll { it.exists() }
+        // KneadData concatenates all four files before emitting the cleaned read.
+        def expected = ['paired_1', 'paired_2', 'unmatched_1', 'unmatched_2']
+            .collect { kind -> dir.resolve("${sample}_kneaddata_${kind}.fastq.gz".toString()) }
+        def missing = expected.findAll { !it.exists() }
+        if (missing)
+            error "ERROR: Missing KneadData FASTQs for ${sample}: ${missing.collect { it.name }.join(', ')}"
+        return expected
     }
     def prefix = "${sample}_kneaddata"
-    def names = file(dir).list()
-    if (!names)
-        return []
-    return names
-        .findAll { name -> name.startsWith(prefix) && name.endsWith('.fastq.gz') }
-        .collect { name -> file("${dir}/${name}") }
+    return (dir.listFiles() ?: [])
+        .findAll { f -> f.name.startsWith(prefix) && f.name.endsWith('.fastq.gz') && f.isFile() }
 }
 
 process kneaddata_md5 {
