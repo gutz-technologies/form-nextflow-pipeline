@@ -1,12 +1,8 @@
 # DNAnexus interface
 
-**Planned, not present.** FORM intends to use **one `dnanexus` profile** for the
-entire pipeline, extending the existing bioBakery deployment settings with the
-resources, containers, and reference access required by FORM-owned modules. The
-repository does not contain that profile yet, so `-profile dnanexus` does not
-work today. Until it lands, run with `-profile local,form_docker` or a site
-profile as the [README](https://github.com/gutz-technologies/form-nextflow-pipeline#quick-start-download-hg39t2t-and-run-kneaddata)
-describes.
+Use the `dnanexus_download` profile to configure worker resources, containers,
+and reference downloads for DNAnexus. For local runs, see the
+[README](https://github.com/gutz-technologies/form-nextflow-pipeline#quick-start-download-hg39t2t-and-run-kneaddata).
 
 ## Launch inputs
 
@@ -31,7 +27,9 @@ starts. That handoff still requires the upstream workflow input interface.
 Build the FORM source tree with its populated, pinned `biobakery/` dependency.
 The applet must contain every imported workflow, included config, helper script,
 and linked asset. A Git submodule declaration alone is not the dependency's
-source payload.
+source payload. Each cached Docker image tar needs the `image_digest` file
+property with the digest of the image it contains so DNAnexus can match it to
+the requested image.
 
 Database URIs and container-visible paths are different things. The profile
 must stage the selected references on the workers and expose the paths expected
@@ -40,17 +38,33 @@ by each tool. In particular, MEDI currently reads its database directly from
 
 The program-selected KneadData host reference is
 [hg39T2T / GCA_009914755.4, Bowtie2 bundle v0.2](kneaddata-host.md).
-The single FORM site configuration must point to that verified index directory;
-legacy `hg37dec` settings in the neighboring deployment are not the selected
-FORM reference. Changing the documentation alone does not update an applet.
+Point the run configuration at that verified index directory.
 
-## Current state
+## Optional spot worker sizing
 
-The minimal schema is present. The `dnanexus` profile, packaging, samplesheet
-module, updated bioBakery pin, and combined deployment validation remain
-implementation work. The [version inventory](versions.md) and
-[database catalog](databases.md) document available evidence and gaps while that
-work proceeds; they do not claim a successful platform execution.
+With `dnanexus_download`, supply
+[`conf/dnanexus_spot.config`](https://github.com/gutz-technologies/form-nextflow-pipeline/blob/main/conf/dnanexus_spot.config)
+through the app's `nextflow_soft_confs` input. When invoking Nextflow directly,
+use `-c conf/dnanexus_spot.config`. Set job priority separately. Runs that omit
+the overlay use the standard `dnanexus_download` resources.
+
+| Step | Instance types | Task CPUs |
+| --- | --- | --- |
+| Read checks | `mem1_ssd1_v2_x4`, `mem2_ssd1_v2_x4`, `mem3_ssd1_v2_x4` | 2 |
+| KneadData and MetaPhlAn | `mem3_ssd1_v2_x16`, `mem3_ssd2_v2_x16` | 16 |
+| HUMAnN | `mem3_ssd3_x24` (i3en.6xlarge), `mem3_ssd2_v2_x32` | 24 on i3en, 32 on x32 |
+| Every other process without its own `machineType` | `mem3_ssd1_v2_x16`, `mem3_ssd2_v2_x16` (instead of bioBakery's `mem3_ssd2_v3_x16`) | from `conf/base.config` |
+
+Each DNAnexus job requests one instance type. The overlay rotates types by
+task index and advances to the next type on a Nextflow retry. A platform spot
+restart keeps the same type and `task.attempt`. The tools take their thread
+limits from `task.cpus`.
+
+## Termination and resume
+
+Running `dx terminate` on a single Nextflow subjob terminates the whole job
+tree, including the Nextflow head job. The terminated run leaves no
+`cache.tar` to use for resume.
 
 See DNAnexus's [Nextflow build and run guide](https://documentation.dnanexus.com/user/running-apps-and-workflows/running-nextflow-pipelines)
 for the platform's parameter-file input, source-folder requirements, and native
