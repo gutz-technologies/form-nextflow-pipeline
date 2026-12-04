@@ -7,6 +7,7 @@
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
+# KEEP=1 keeps the scratch folder for debugging.
 trap '[[ -n "${KEEP:-}" ]] || rm -rf "$work"' EXIT
 cd "$work"
 
