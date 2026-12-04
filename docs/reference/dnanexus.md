@@ -52,7 +52,7 @@ the overlay use the standard `dnanexus_download` resources.
 | --- | --- | --- |
 | Read checks | `mem1_ssd1_v2_x4`, `mem2_ssd1_v2_x4`, `mem3_ssd1_v2_x4` | 2 |
 | KneadData and MetaPhlAn | `mem3_ssd1_v2_x16`, `mem3_ssd2_v2_x16` | 16 |
-| HUMAnN | `mem3_ssd2_v2_x32`, `mem3_ssd1_v2_x16`, `mem3_ssd2_v2_x16` | 32 on x32, 16 on x16 |
+| HUMAnN | `mem3_ssd3_x24` (i3en.6xlarge), `mem3_ssd2_v2_x32` | 24 on i3en, 32 on x32 |
 | Every other process without its own `machineType` | `mem3_ssd1_v2_x16`, `mem3_ssd2_v2_x16` (instead of bioBakery's `mem3_ssd2_v3_x16`) | from `conf/base.config` |
 
 Each DNAnexus job requests one instance type. The overlay rotates types by
