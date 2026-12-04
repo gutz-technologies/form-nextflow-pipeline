@@ -66,6 +66,52 @@ Running `dx terminate` on a single Nextflow subjob terminates the whole job
 tree, including the Nextflow head job. The terminated run leaves no
 `cache.tar` to use for resume.
 
+## Output store (storeDir)
+
+A lost DNAnexus cache, or a terminated run, means a relaunch redoes every
+sample. To keep finished samples across runs, set `store_dir` in the run YAML
+or on the command line:
+
+```yaml
+store_dir: dx://project-xxxx:/form_store/cohort_a
+```
+
+[`conf/storedir.config`](https://github.com/gutz-technologies/form-nextflow-pipeline/blob/main/conf/storedir.config)
+then gives KneadData, MetaPhlAn and HUMAnN a Nextflow
+[`storeDir`](https://docs.seqera.io/nextflow/reference/process#storedir), one
+folder per sample:
+
+| Step | Store folder |
+| --- | --- |
+| KneadData | `<store_dir>/kneaddata/<sample>/` |
+| MetaPhlAn | `<store_dir>/metaphlan/<metaphlan_index>/<sample>/` |
+| HUMAnN | `<store_dir>/humann/<humann_version>/<sample>/` |
+
+A later run skips a sample's task when its outputs are already in that folder
+(the log shows `[skipping] Stored process`) and passes the stored files on to the
+merge steps, MEDI and the reports. It needs no `-resume` and no cache. The option
+works the same way outside DNAnexus with a local or shared path. It is off by
+default (`store_dir: null`).
+
+!!! warning "Presence of files is the only check"
+    Nextflow skips a stored task when its output files exist. It does not compare
+    the reads, parameters, container or database that made them. Use one store per
+    cohort and settings, and keep sample IDs stable. A changed read file with the
+    same sample ID is not rerun. To redo a sample, delete its store folder.
+
+Each task's outputs are kept twice: in the store and, as before, under the
+output directory. That includes MetaPhlAn's uncompressed SAM file next to its
+`.sam.bz2`. Plan project storage for both copies.
+
+bioBakery's KneadData, MetaPhlAn and HUMAnN processes each report their tool
+version through an `eval` output, and `storeDir` cannot be used with those.
+FORM therefore runs copies of those modules without the `eval` outputs
+(`shim/`, checked against the submodule by `tests/check_biobakery_shim.sh`).
+A small task per tool and run reports the same versions instead (on DNAnexus a
+`mem1_ssd1_v2_x2` subjob each, with no reference download). They appear in
+`pipeline_info/software_versions.tsv` as before, also for runs where every
+sample came from the store.
+
 See DNAnexus's [Nextflow build and run guide](https://documentation.dnanexus.com/user/running-apps-and-workflows/running-nextflow-pipelines)
 for the platform's parameter-file input, source-folder requirements, and native
 execution controls.

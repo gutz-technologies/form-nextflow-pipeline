@@ -2,7 +2,8 @@ name: CI
 
 # MGX needs KneadData, MetaPhlAn, HUMAnN and their databases, so it cannot run
 # here. CI checks what can go wrong without them: config, wiring, the symlinks
-# into biobakery/, the parameter guards, and a stub run of MEDI.
+# into biobakery/, the parameter guards, a stub run of MEDI, and storeDir
+# skipping with fake tools (tests/fake_tools).
 
 on:
   push:
@@ -31,6 +32,9 @@ jobs:
 
       - name: FORM's MGX copy matches the submodule
         run: tests/check_form_mgx.sh
+
+      - name: FORM's shim/ copies match the submodule
+        run: tests/check_biobakery_shim.sh
 
       - name: FORM versions match the approved lock
         run: python3 tests/check_form_version_lock.py
@@ -63,3 +67,6 @@ jobs:
 
       - name: KneadData checksum file
         run: tests/check_kneaddata_checksums.sh
+
+      - name: storeDir second run skips stored tasks (fake tools)
+        run: tests/check_storedir.sh
