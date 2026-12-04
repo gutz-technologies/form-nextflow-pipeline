@@ -65,6 +65,33 @@ Running `dx terminate` on a single Nextflow subjob terminates the whole job
 tree, including the Nextflow head job. The terminated run leaves no
 `cache.tar` to use for resume.
 
+The same happens when DNAnexus fails the tree: a spot subjob that is
+interrupted `maxRestarts` times (default and maximum 9) fails with
+`SpotInstanceInterruption`, and the whole tree fails with `JobTreeFailure`.
+The generated head script uploads `cache.tar` only in its exit trap, which
+never runs when the platform kills the head.
+
+To keep a resume point, patch the applet after `dx build --nextflow` so the
+head uploads a checkpoint `cache.tar` every 15 minutes while `preserve_cache`
+is on:
+
+```bash
+dx build --nextflow . --destination project-xxxx:/applets/form
+dx get project-xxxx:/applets/form -o form-applet
+python dnanexus/patch_cache_checkpoint.py form-applet    # --interval SECONDS, default 900
+dx build form-applet --destination project-xxxx:/applets/form-ckpt
+```
+
+Resume already picks the newest `cache.tar` in the session folder; the patch
+also makes it skip a `cache.tar` left open by an upload that a kill cut off.
+A killed run loses at most one interval of completed tasks. Published outputs
+under `--outdir` are kept either way.
+
+Tested in Dev (2026-12-04) with an 8-task toy pipeline: a patched run terminated
+after 4 tasks resumed with only the 4 missing tasks; an unpatched run
+terminated after 2 tasks failed to resume (`Cannot find any
+.../cache.tar`).
+
 See DNAnexus's [Nextflow build and run guide](https://documentation.dnanexus.com/user/running-apps-and-workflows/running-nextflow-pipelines)
 for the platform's parameter-file input, source-folder requirements, and native
 execution controls.
