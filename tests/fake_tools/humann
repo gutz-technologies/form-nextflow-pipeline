@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+source "$(dirname "$0")/_log.sh"
+[[ "${1:-}" == "--version" ]] && { echo "humann v4.0.0.alpha.2"; exit 0; }
+s=$(arg --output-basename "$@")
+for f in 0.log 2_genefamilies.tsv 3_reactions.tsv 4_pathabundance.tsv 5_pathcoverage.tsv; do
+    printf '# Gene Family\t%s\n' "$s" > "${s}_$f"
+done
+mkdir -p "${s}_humann_temp"
+echo ">r" > "${s}_humann_temp/${s}_bowtie2_unaligned.fa"

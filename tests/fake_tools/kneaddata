@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Fake KneadData: writes the files bioBakery's module expects, nothing more.
+source "$(dirname "$0")/_log.sh"
+[[ "${1:-}" == "--version" ]] && { echo "kneaddata v0.12.1"; exit 0; }
+p=$(arg --output-prefix "$@")
+if [[ -n "$(arg -i1 "$@")" ]]; then
+    for f in paired_1 paired_2 unmatched_1 unmatched_2; do echo "@r/$f" > "${p}_$f.fastq"; done
+else
+    echo "@r" > "$p.fastq"
+fi
+echo "fake kneaddata $*" > "$p.log"
