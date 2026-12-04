@@ -275,7 +275,8 @@ TRF filtering, and Bowtie2 host depletion run without those FastQC flags.
 FORM's `dnanexus_download` profile downloads references to each worker's SSD.
 Set `dnanexus_queue_size` to a positive integer in the run YAML, or pass
 `--dnanexus_queue_size` when invoking Nextflow. The limit covers submitted
-tasks across the entire run and defaults to 50.
+tasks across the entire run and defaults to 200. bioBakery's DNAnexus profile uses 50; at
+that limit, long HUMAnN tasks can hold every slot while later KneadData tasks wait.
 
 | Setting | Generic bioBakery default | FORM `dnanexus_download` setting |
 | --- | --- | --- |
@@ -283,7 +284,7 @@ tasks across the entire run and defaults to 50.
 | Memory | `16 GB × task.attempt`, capped by `max_memory` | **28 GB**, fixed |
 | Time | `8 h × task.attempt`, capped by `max_time` | Inherited from the generic QC selector |
 | Worker instance | Executor-dependent | `mem3_ssd2_v3_x16` |
-| Queue limit | Executor-dependent | `executor.queueSize = dnanexus_queue_size` (default 50) across tasks |
+| Queue limit | Executor-dependent | `executor.queueSize = dnanexus_queue_size` (default 200) across tasks |
 | Docker UID/GID | Site-dependent | `-u $(id -u):$(id -g)` |
 | Reference placement | `host_genome` must be visible to the task | Downloads and binds the configured in-task database directory |
 | Additional KneadData options | Empty | No tool-option override in the inspected site configs |
