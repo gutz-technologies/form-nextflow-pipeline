@@ -55,8 +55,11 @@ the overlay use the standard `dnanexus_download` resources.
 | HUMAnN | `mem3_ssd3_x24` (i3en.6xlarge), `mem3_ssd2_v2_x32` | 24 on i3en, 32 on x32 |
 | Every other process without its own `machineType` | `mem3_ssd1_v2_x16`, `mem3_ssd2_v2_x16` (instead of bioBakery's `mem3_ssd2_v3_x16`) | from `conf/base.config` |
 
-Each DNAnexus job requests one instance type. The overlay rotates types by
-task index and advances to the next type on a Nextflow retry. A platform spot
+Each DNAnexus job requests one instance type. For HUMAnN, the sample name selects a type
+from the ordered list, so retries and changes in submission order preserve the
+thread count in the task command. Keep the same overlay when resuming an older
+run. Changing the selection rule or type list can cause completed tasks to run
+again. Other steps rotate types by task index and advance on a Nextflow retry. A platform spot
 restart keeps the same type and `task.attempt`. The tools take their thread
 limits from `task.cpus`.
 
