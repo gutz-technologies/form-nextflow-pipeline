@@ -8,6 +8,11 @@ periodically snapshots .nextflow and uploads it as a checkpoint cache.tar.
 restore_cache_and_set_resume_cmd() already picks the newest cache.tar by
 created time, so resume works from the last checkpoint.
 
+Each snapshot is made by cache_snapshot.py (embedded in code.sh as a heredoc,
+run with the worker's python3). It publishes a copy only when SHA-256
+inventories of the source before and after the copy, and of the copy, match,
+and the copy holds the session's LevelDB, index and history. See that file.
+
 A checkpoint upload cut off by a kill leaves an open (never closed) cache.tar
 that would be the newest by created time, and resume could not download it.
 So the patch also makes restore_cache_and_set_resume_cmd() consider only
@@ -18,8 +23,9 @@ Usage:
     patch_cache_checkpoint.py APPLET_SRC_DIR [--interval SECONDS]
 
 APPLET_SRC_DIR is a directory from `dx get applet-xxx` (contains src/code.sh).
-The interval default comes from $CACHE_CHECKPOINT_SEC, else 900. At job run
-time an env var CACHE_CHECKPOINT_SEC still overrides the baked value.
+The interval default comes from $CACHE_CHECKPOINT_SEC, else 900 (minimum 30).
+At job run time an env var CACHE_CHECKPOINT_SEC overrides the baked value; a
+non-integer or value under 30 falls back to the baked value.
 Idempotent: a second run on a patched dir changes nothing.
 """
 
@@ -30,6 +36,8 @@ import sys
 from pathlib import Path
 
 MARKER = "# >>> FORM cache checkpoint"
+SNAPSHOT_DELIM = "FORM_CACHE_SNAPSHOT_PY"
+SNAPSHOT_PY = Path(__file__).resolve().with_name("cache_snapshot.py")
 
 ANCHOR_CONST = "WAIT_INTERVAL=15\n"
 ANCHOR_START = '  "${NEXTFLOW_CMD[@]}" & NXF_EXEC_PID=$!\n'
@@ -48,6 +56,7 @@ RESTORE_BLOCK = '''        "state":"closed",
 CONST_BLOCK = """
 {marker}: periodic cache.tar checkpoints when preserve_cache=true, in seconds
 CACHE_CHECKPOINT_SEC="${{CACHE_CHECKPOINT_SEC:-{interval}}}"
+[[ $CACHE_CHECKPOINT_SEC =~ ^([3-9][0-9]|[1-9][0-9]{{2,}})$ ]] || CACHE_CHECKPOINT_SEC={interval}
 """
 
 START_BLOCK = """  {marker}: start periodic cache.tar uploads
@@ -63,8 +72,20 @@ ON_EXIT_BLOCK = """    {marker}: stop checkpoints so the final cache.tar is the 
 
 FUNC_BLOCK = r"""{marker}: functions
 # Snapshot .nextflow every CACHE_CHECKPOINT_SEC seconds and upload it as a
-# checkpoint cache.tar. Copy first (cp -a) so tar never reads a LevelDB that
-# Nextflow is writing; skip if the copied tree is unchanged. Never fails the run.
+# checkpoint cache.tar. The snapshot helper (dnanexus/cache_snapshot.py in the
+# FORM repo) publishes a copy only when SHA-256 inventories of the source
+# before and after the copy, and of the copy, all match, and the copy holds
+# this session's LevelDB, index and history. A plain cp can catch the live
+# LevelDB mid-update. Skip if the copied tree is unchanged. Never fails the run.
+_cache_ckpt_snapshot() {{
+  command -v python3 >/dev/null 2>&1 || {{
+    echo "=== Cache checkpoint: python3 not found, cannot snapshot" >&2
+    return 1
+  }}
+  python3 -I - "$@" <<'{snapshot_delim}'
+{snapshot_py}{snapshot_delim}
+}}
+
 cache_checkpoint_loop() {{
   set +e +x
   trap - EXIT
@@ -75,8 +96,8 @@ cache_checkpoint_loop() {{
     sleep "$CACHE_CHECKPOINT_SEC"
     [[ -d "$exec_dir/.nextflow" ]] || continue
     rm -rf "$tmp_root" && mkdir -p "$tmp_root" || continue
-    if ! cp -a "$exec_dir/.nextflow" "$tmp_root/"; then
-      echo "=== Cache checkpoint: copy of .nextflow failed, will retry" >&2
+    if ! _cache_ckpt_snapshot "$exec_dir/.nextflow" "$tmp_root/.nextflow" --session "$NXF_UUID"; then
+      echo "=== Cache checkpoint: no stable copy of .nextflow, will retry next interval" >&2
       continue
     fi
     sum=$(cd "$tmp_root" && find .nextflow -type f ! -name LOCK ! -name 'LOG' ! -name 'LOG.old' -print0 |
@@ -135,22 +156,26 @@ def insert_once(text, anchor, block, after, label):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("applet_dir", type=Path)
-    ap.add_argument("--interval", type=int, default=int(os.environ.get("CACHE_CHECKPOINT_SEC", "900")),
+    ap.add_argument("--interval", type=int, default=os.environ.get("CACHE_CHECKPOINT_SEC", "900"),
                     help="checkpoint interval in seconds (default: $CACHE_CHECKPOINT_SEC or 900)")
     args = ap.parse_args()
     if args.interval < 30:
-        sys.exit("ERROR: --interval must be >= 30 seconds")
+        sys.exit("ERROR: --interval must be at least 30 seconds")
 
     code = args.applet_dir / "src" / "code.sh"
     if not code.is_file():
         sys.exit(f"ERROR: {code} not found")
     text = code.read_text()
-    fix_execution_policy(args.applet_dir / "dxapp.json")
     if MARKER in text:
+        if snapshot_source() not in text:
+            sys.exit(f"ERROR: {code} has a different checkpoint patch (e.g. the older plain "
+                     "cp of the live LevelDB). Start again from a fresh `dx get` of the unpatched applet.")
+        fix_execution_policy(args.applet_dir / "dxapp.json")
         print(f"{code}: already patched, nothing to do")
         return
 
-    fmt = {"marker": MARKER, "interval": args.interval}
+    fmt = {"marker": MARKER, "interval": args.interval,
+           "snapshot_delim": SNAPSHOT_DELIM, "snapshot_py": snapshot_source()}
     text = insert_once(text, ANCHOR_CONST, CONST_BLOCK.format(**fmt), True, "constants")
     text = insert_once(text, ANCHOR_START, START_BLOCK.format(**fmt), True, "nextflow start")
     text = insert_once(text, ANCHOR_ON_EXIT, ON_EXIT_BLOCK.format(**fmt), False, "on_exit final upload")
@@ -159,8 +184,19 @@ def main():
     # (JSON line inside a bash single-quoted string: no bash comment possible, so
     # idempotency relies on MARKER elsewhere in the file.)
     text = insert_once(text, ANCHOR_RESTORE, RESTORE_BLOCK, True, "restore findDataObjects")
+    fix_execution_policy(args.applet_dir / "dxapp.json")
     code.write_text(text)
     print(f"{code}: patched (CACHE_CHECKPOINT_SEC default {args.interval}s)")
+
+
+def snapshot_source():
+    """cache_snapshot.py, checked to be safe inside a quoted bash heredoc."""
+    src = SNAPSHOT_PY.read_text()
+    if not src.endswith("\n"):
+        src += "\n"
+    if any(line.strip() == SNAPSHOT_DELIM for line in src.splitlines()):
+        sys.exit(f"ERROR: {SNAPSHOT_PY} contains the heredoc delimiter {SNAPSHOT_DELIM}")
+    return src
 
 
 def fix_execution_policy(path):

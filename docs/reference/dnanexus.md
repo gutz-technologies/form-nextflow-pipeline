@@ -76,25 +76,40 @@ The generated head script uploads `cache.tar` only in its exit trap, which
 never runs when the platform kills the head.
 
 To keep a resume point, patch the applet after `dx build --nextflow` so the
-head uploads a checkpoint `cache.tar` every 15 minutes while `preserve_cache`
-is on:
+head tries to upload a checkpoint `cache.tar` every 15 minutes while
+`preserve_cache` is on:
 
 ```bash
 dx build --nextflow . --destination project-xxxx:/applets/form
 dx get project-xxxx:/applets/form -o form-applet
-python dnanexus/patch_cache_checkpoint.py form-applet    # --interval SECONDS, default 900
+python dnanexus/patch_cache_checkpoint.py form-applet    # --interval SECONDS: minimum 30, default 900
 dx build form-applet --destination project-xxxx:/applets/form-ckpt
 ```
 
-Resume already picks the newest `cache.tar` in the session folder; the patch
-also makes it skip a `cache.tar` left open by an upload that a kill cut off.
-A killed run loses at most one interval of completed tasks. Published outputs
-under `--outdir` are kept either way.
+Patch a fresh `dx get` of the unpatched applet. The script refuses an applet
+that carries an older or different checkpoint patch. A `CACHE_CHECKPOINT_SEC`
+environment variable on the job overrides the interval at run time. A value
+that is not an integer from 30 up falls back to the baked interval.
 
-Tested in Dev (2026-12-04) with an 8-task toy pipeline: a patched run terminated
-after 4 tasks resumed with only the 4 missing tasks; an unpatched run
-terminated after 2 tasks failed to resume (`Cannot find any
-.../cache.tar`).
+Each checkpoint copies `.nextflow` with `dnanexus/cache_snapshot.py`. The copy is
+published only when it matches the source, file for file and by SHA-256,
+before and after copying. It must also hold the session's LevelDB (`CURRENT`
+and the manifest it names), its `index.*` file and a `history` entry. Otherwise
+that checkpoint is skipped. A skipped or failed checkpoint leaves the previous
+one in place. The head needs `python3`.
+
+Resume already picks the newest `cache.tar` in the session folder. The patch
+also makes it skip a `cache.tar` left open by an upload that a kill cut off.
+After a kill, resume can rerun tasks completed since the last published checkpoint.
+The recovery window can exceed one interval when the cache keeps changing or an upload fails.
+Published outputs under `--outdir` are kept either way.
+
+Tested in Dev (2026-12-04) with the earlier plain-copy version of the patch and
+an 8-task toy pipeline. A patched run terminated after 4 tasks resumed with only
+the 4 missing tasks. An unpatched run terminated after 2 tasks failed to resume
+(`Cannot find any .../cache.tar`). The verified-copy version has only offline
+tests (`tests/check_cache_snapshot.py`, `tests/check_cache_snapshot.sh`); it has
+not been run on DNAnexus yet.
 
 See DNAnexus's [Nextflow build and run guide](https://documentation.dnanexus.com/user/running-apps-and-workflows/running-nextflow-pipelines)
 for the platform's parameter-file input, source-folder requirements, and native
