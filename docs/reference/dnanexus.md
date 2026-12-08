@@ -55,8 +55,11 @@ the overlay use the standard `dnanexus_download` resources.
 | HUMAnN | `mem3_ssd3_x24` (i3en.6xlarge), `mem3_ssd2_v2_x32` | 24 on i3en, 32 on x32 |
 | Every other process without its own `machineType` | `mem3_ssd1_v2_x16`, `mem3_ssd2_v2_x16` (instead of bioBakery's `mem3_ssd2_v3_x16`) | from `conf/base.config` |
 
-Each DNAnexus job requests one instance type. The overlay rotates types by
-task index and advances to the next type on a Nextflow retry. A platform spot
+Each DNAnexus job requests one instance type. For HUMAnN, the sample name selects a type
+from the ordered list, so retries and changes in submission order preserve the
+thread count in the task command. Keep the same overlay when resuming an older
+run. Changing the selection rule or type list can cause completed tasks to run
+again. Other steps rotate types by task index and advance on a Nextflow retry. A platform spot
 restart keeps the same type and `task.attempt`. The tools take their thread
 limits from `task.cpus`.
 
@@ -65,6 +68,49 @@ limits from `task.cpus`.
 Running `dx terminate` on a single Nextflow subjob terminates the whole job
 tree, including the Nextflow head job. The terminated run leaves no
 `cache.tar` to use for resume.
+
+The same happens when DNAnexus fails the tree: a spot subjob that is
+interrupted `maxRestarts` times (default and maximum 9) fails with
+`SpotInstanceInterruption`, and the whole tree fails with `JobTreeFailure`.
+The generated head script uploads `cache.tar` only in its exit trap, which
+never runs when the platform kills the head.
+
+To keep a resume point, patch the applet after `dx build --nextflow` so the
+head tries to upload a checkpoint `cache.tar` every 15 minutes while
+`preserve_cache` is on:
+
+```bash
+dx build --nextflow . --destination project-xxxx:/applets/form
+dx get project-xxxx:/applets/form -o form-applet
+python dnanexus/patch_cache_checkpoint.py form-applet    # --interval SECONDS: minimum 30, default 900
+dx build form-applet --destination project-xxxx:/applets/form-ckpt
+```
+
+Patch a fresh `dx get` of the unpatched applet. The script refuses an applet
+that carries an older or different checkpoint patch. Set the checkpoint period
+with `--interval` when preparing the applet.
+
+Each checkpoint copies `.nextflow` with `dnanexus/cache_snapshot.py`. The copy is
+published only when it matches the source, file for file and by SHA-256,
+before and after copying. It must also hold the session's LevelDB (`CURRENT`
+and the manifest it names), its `index.*` file and a `history` entry. Otherwise
+that checkpoint is skipped. A skipped or failed checkpoint leaves the previous
+one in place. The head needs `python3`.
+
+Resume already picks the newest `cache.tar` in the session folder. The patch
+also makes it skip a `cache.tar` left open by an upload that a kill cut off.
+After a kill, resume can rerun tasks completed since the last published checkpoint.
+The recovery window can exceed one interval when the cache keeps changing or an upload fails.
+Published outputs under `--outdir` are kept either way. Each successful upload
+adds an archive to the session folder. Include those archives in the project’s
+cleanup once the results are verified and the session can be retired.
+
+Tested in Dev (2026-12-04) with the earlier plain-copy version of the patch and
+an 8-task toy pipeline. A patched run terminated after 4 tasks resumed with only
+the 4 missing tasks. An unpatched run terminated after 2 tasks failed to resume
+(`Cannot find any .../cache.tar`). The verified-copy version has only offline
+tests (`tests/check_cache_snapshot.py`, `tests/check_cache_snapshot.sh`); it has
+not been run on DNAnexus yet.
 
 ## Output store (storeDir)
 
@@ -111,6 +157,11 @@ A small task per tool and run reports the same versions instead (on DNAnexus a
 `mem1_ssd1_v2_x2` subjob each, with no reference download). They appear in
 `pipeline_info/software_versions.tsv` as before, also for runs where every
 sample came from the store.
+
+The shim changes the task hash of every KneadData, MetaPhlAn and HUMAnN task,
+even with `store_dir` off: the `eval` commands are part of Nextflow's task
+hash. A run started with an app built before the shim cannot `-resume` those
+tasks with an app built after it. Finish such a run on its original app.
 
 See DNAnexus's [Nextflow build and run guide](https://documentation.dnanexus.com/user/running-apps-and-workflows/running-nextflow-pipelines)
 for the platform's parameter-file input, source-folder requirements, and native
