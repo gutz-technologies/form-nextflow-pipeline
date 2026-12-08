@@ -41,6 +41,13 @@ jobs:
             echo "== -profile $profile"
             nextflow config -profile "$profile" > /dev/null
           done
+          nextflow -c conf/dnanexus_spot.config config -profile dnanexus_download > /dev/null
+
+      - name: DNAnexus cache checkpoint helper and patch
+        run: python3 tests/check_cache_snapshot.py
+
+      - name: Cache checkpoint of a live iq80 LevelDB restores cleanly
+        run: bash tests/check_cache_snapshot.sh
 
       - name: MGX + MEDI wiring (-preview, both MEDI inputs)
         run: |
