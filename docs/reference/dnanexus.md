@@ -87,9 +87,8 @@ dx build form-applet --destination project-xxxx:/applets/form-ckpt
 ```
 
 Patch a fresh `dx get` of the unpatched applet. The script refuses an applet
-that carries an older or different checkpoint patch. A `CACHE_CHECKPOINT_SEC`
-environment variable on the job overrides the interval at run time. A value
-that is not an integer from 30 up falls back to the baked interval.
+that carries an older or different checkpoint patch. Set the checkpoint period
+with `--interval` when preparing the applet.
 
 Each checkpoint copies `.nextflow` with `dnanexus/cache_snapshot.py`. The copy is
 published only when it matches the source, file for file and by SHA-256,
@@ -102,7 +101,9 @@ Resume already picks the newest `cache.tar` in the session folder. The patch
 also makes it skip a `cache.tar` left open by an upload that a kill cut off.
 After a kill, resume can rerun tasks completed since the last published checkpoint.
 The recovery window can exceed one interval when the cache keeps changing or an upload fails.
-Published outputs under `--outdir` are kept either way.
+Published outputs under `--outdir` are kept either way. Each successful upload
+adds an archive to the session folder. Include those archives in the project’s
+cleanup once the results are verified and the session can be retired.
 
 Tested in Dev (2026-12-04) with the earlier plain-copy version of the patch and
 an 8-task toy pipeline. A patched run terminated after 4 tasks resumed with only
