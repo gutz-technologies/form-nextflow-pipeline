@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+source "$(dirname "$0")/_log.sh"
+[[ "${1:-}" == "--version" ]] && { echo "MetaPhlAn version 4.2.5 (fake)"; exit 0; }
+echo "#fake profile" > "$(arg -o "$@")"
+echo "fake" > "$(arg --mapout "$@")"
+echo "@HD fake" > "$(arg --samout "$@")"

@@ -1,0 +1,40 @@
+--- a/modules/kneaddata/main.nf
++++ b/modules/kneaddata/main.nf
+@@ -28,8 +28,6 @@
+     tuple val(sample), path("${sample}_kneaddata.fastq.gz"),      emit: kneads
+     tuple val(sample), path("${sample}_kneaddata.log"),            emit: log
+     tuple val(sample), path("${sample}_kneaddata*.fastq.gz"),      emit: others, optional: true
+-    tuple val("${task.process}"), val('kneaddata'), eval('kneaddata --version 2>&1 | head -1 | sed "s/^kneaddata v//"'), topic: versions
+-    tuple val("${task.process}"), val('bowtie2'), eval('bowtie2 --version 2>&1 | head -1 | sed "s/.* version //"'), topic: versions
+ 
+     when:
+     params.run_qc
+@@ -89,8 +87,6 @@
+     tuple val(sample), path("${sample}_kneaddata_paired_2.fastq.gz"),  emit: paired2,   optional: true
+     tuple val(sample), path("${sample}_kneaddata_unmatched_1.fastq.gz"), emit: unpaired1, optional: true
+     tuple val(sample), path("${sample}_kneaddata_unmatched_2.fastq.gz"), emit: unpaired2, optional: true
+-    tuple val("${task.process}"), val('kneaddata'), eval('kneaddata --version 2>&1 | head -1 | sed "s/^kneaddata v//"'), topic: versions
+-    tuple val("${task.process}"), val('bowtie2'), eval('bowtie2 --version 2>&1 | head -1 | sed "s/.* version //"'), topic: versions
+ 
+     when:
+     params.run_qc
+--- a/modules/metaphlan/main.nf
++++ b/modules/metaphlan/main.nf
+@@ -23,7 +23,6 @@
+     tuple val(db), val(sample), path("${sample}_${db.metaphlan_index}.sam"),            emit: sam
+     tuple val(db), val(sample), path("${sample}_${db.metaphlan_index}.sam.bz2"),        emit: sam_bzip
+     tuple val(db), val(sample), path('strain_markers/*'), emit: markers, optional: true
+-    tuple val("${task.process}"), val('metaphlan'), eval('metaphlan --version 2>&1 | head -1 | sed "s/^MetaPhlAn version //"'), topic: versions
+ 
+     when:
+     params.run_taxonomic_profiling
+--- a/modules/humann/main.nf
++++ b/modules/humann/main.nf
+@@ -27,7 +27,6 @@
+     tuple val(db), val(sample), path('postprocessed/regrouped/*/*.tsv'), emit: regrouped, optional: true
+     tuple val(db), val(sample), path('postprocessed/renamed/*/*.tsv'), emit: renamed, optional: true
+     tuple val(db), val(sample), path('postprocessed/relab/*/*.tsv'), emit: relab
+-    tuple val("${task.process}"), val('humann'), eval('humann --version 2>&1 | head -1 | sed "s/^humann v//"'), topic: versions
+ 
+     when:
+     params.run_functional_profiling
