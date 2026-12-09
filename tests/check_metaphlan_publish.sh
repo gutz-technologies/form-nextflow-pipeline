@@ -1,45 +1,85 @@
 #!/usr/bin/env bash
-# MetaPhlAn publishes its SAM only as bzip/*.sam.bz2 unless
-# --metaphlan_publish_sam true (conf/publish.config, issue #23).
+# Check MetaPhlAn publication with and without raw SAM, including cache reuse.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-cd "$root"
+cd "$tmp"
 
-# Fake metaphlan: write the three files the real one would.
-mkdir -p "$tmp/bin"
-cat > "$tmp/bin/metaphlan" <<'SH'
+# Fake tools write the files consumed by the real taxonomic subworkflow.
+mkdir bin db
+printf '@s1\nA\n+\nI\n' | gzip > reads.fastq.gz
+cat > bin/metaphlan <<'SH'
 #!/usr/bin/env bash
 while [ $# -gt 0 ]; do
-  case "$1" in
-    -o) echo profile > "$2"; shift ;;
-    --mapout|--bowtie2out) echo map > "$2"; shift ;;
-    --samout) echo '@HD	VN:1.0' > "$2"; shift ;;
-  esac
-  shift
+    case "$1" in
+        --version) echo 'MetaPhlAn version 4.2.5'; exit 0 ;;
+        -o) echo profile > "$2"; shift ;;
+        --mapout|--bowtie2out) echo map > "$2"; shift ;;
+        --samout) printf '@HD\tVN:1.0\n' > "$2"; shift ;;
+    esac
+    shift
 done
 SH
-chmod +x "$tmp/bin/metaphlan"
+cat > bin/sample2markers.py <<'SH'
+#!/usr/bin/env bash
+printf '{}' | bzip2 > strain_markers/marker.json.bz2
+SH
+cat > bin/merge_metaphlan_tables.py <<'SH'
+#!/usr/bin/env bash
+cat "$@"
+SH
+chmod +x bin/*
 export PATH="$tmp/bin:$PATH"
 
-run() {  # $1 = outdir, rest = extra args
-    local out="$1"; shift
-    nextflow run tests/metaphlan_publish.nf -c tests/stub.config -w "$tmp/work" \
-        --outdir "$out" -ansi-log false "$@" > "$tmp/log" 2>&1 || { cat "$tmp/log"; exit 1; }
-    (cd "$out" && find ./metaphlan -type f | sort)
+check_outputs() {
+    local out="$1"
+    shift
+    sort > expected
+    if ! nextflow -C "$root/nextflow.config,$root/tests/stub.config" run "$root/tests/metaphlan_publish.nf" \
+        -ansi-log false --reads "$tmp/reads.fastq.gz" --metaphlan_db "$tmp/db" \
+        --metaphlan_index idx --outdir "$tmp/$out" "$@" > run.log 2>&1; then
+        cat run.log
+        exit 1
+    fi
+    (cd "$out" && find . -path './pipeline_info' -prune -o -type f -print | sort) > actual
+    diff -u expected actual
 }
 
-got="$(run "$tmp/default")"
-# One database, so bzip/ sits directly under metaphlan/.
-want="./metaphlan/bzip/s1_idx.sam.bz2
+check_outputs default -name compressed <<'FILES'
+./metaphlan/bzip/s1_idx.sam.bz2
 ./metaphlan/idx/s1_idx_bowtie2.tsv
-./metaphlan/idx/s1_idx_profile.tsv"
-if [ "$got" != "$want" ]; then
-    echo "default publish mismatch"; echo "got:"; echo "$got"; echo "want:"; echo "$want"; exit 1
-fi
-echo "ok: default publishes profile, bowtie2 and .sam.bz2, no raw .sam"
+./metaphlan/idx/s1_idx_profile.tsv
+./metaphlan/merged_metaphlan_profiles.tsv
+FILES
+bzip2 -t default/metaphlan/bzip/s1_idx.sam.bz2
 
-got="$(run "$tmp/withsam" --metaphlan_publish_sam true)"
-echo "$got" | grep -qx './metaphlan/idx/s1_idx.sam' || { echo "--metaphlan_publish_sam true did not publish the .sam"; echo "$got"; exit 1; }
-echo "ok: --metaphlan_publish_sam true also publishes the raw .sam"
+check_outputs withsam -resume compressed --metaphlan_publish_sam true <<'FILES'
+./metaphlan/bzip/s1_idx.sam.bz2
+./metaphlan/idx/s1_idx.sam
+./metaphlan/idx/s1_idx_bowtie2.tsv
+./metaphlan/idx/s1_idx_profile.tsv
+./metaphlan/merged_metaphlan_profiles.tsv
+FILES
+grep 'Cached process > MGX:TAXONOMIC_PROFILING:metaphlan (' run.log
+bzip2 -dc withsam/metaphlan/bzip/s1_idx.sam.bz2 | cmp - withsam/metaphlan/idx/s1_idx.sam
+
+cat > multi.yml <<YAML
+metaphlan_publish_sam: "false"
+run_strain_profiling: true
+metaphlan_databases:
+  - {metaphlan_db: "$tmp/db", metaphlan_index: idx}
+  - {metaphlan_db: "$tmp/db", metaphlan_index: alt}
+YAML
+check_outputs multi -params-file multi.yml <<'FILES'
+./databases/idx/strainphlan/markers/s1.json.bz2
+./metaphlan/alt/bzip/s1_alt.sam.bz2
+./metaphlan/alt/merged_metaphlan_profiles.tsv
+./metaphlan/alt/s1_alt_bowtie2.tsv
+./metaphlan/alt/s1_alt_profile.tsv
+./metaphlan/idx/bzip/s1_idx.sam.bz2
+./metaphlan/idx/merged_metaphlan_profiles.tsv
+./metaphlan/idx/s1_idx_bowtie2.tsv
+./metaphlan/idx/s1_idx_profile.tsv
+FILES
+echo 'ok: default, resume with raw SAM, and multi-index strain-marker publication'

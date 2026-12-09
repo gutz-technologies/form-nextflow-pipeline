@@ -47,13 +47,16 @@ index check is disabled. Record all three when validating a run.
 
 ## Published outputs
 
-Per sample, under `metaphlan/<index>/`: the taxonomic profile
-(`<sample>_<index>_profile.tsv`) and the marker hits (`<sample>_<index>_bowtie2.tsv`).
-The SAM alignment is published only compressed, as `metaphlan/bzip/<sample>_<index>.sam.bz2`.
-The uncompressed `.sam` is several GB per sample, and publishing it filled a
-DNAnexus head disk ([#23](https://github.com/gutz-technologies/form-nextflow-pipeline/issues/23)).
-`--metaphlan_publish_sam true` publishes it too. FORM sets this in
-`conf/publish.config`; bioBakery's module is unchanged.
+Each sample's taxonomic profile (`<sample>_<index>_profile.tsv`) and marker hits
+(`<sample>_<index>_bowtie2.tsv`) are published under `metaphlan/<index>/`.
+Compressed alignments (`<sample>_<index>.sam.bz2`) go under `metaphlan/bzip/`
+for a single database or `metaphlan/<index>/bzip/` when using multiple databases.
+
+Set `--metaphlan_publish_sam true` on the command line or `metaphlan_publish_sam: true`
+in the run YAML to also publish the raw `.sam` under `metaphlan/<index>/`. The default
+is `false` because raw SAM copies filled a DNAnexus head disk. Resuming with this
+setting disabled skips new raw copies. Existing published files stay in place.
+[#23](https://github.com/gutz-technologies/form-nextflow-pipeline/issues/23)
 
 ## Sources
 
