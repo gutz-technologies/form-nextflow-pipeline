@@ -45,6 +45,19 @@ locks them to MetaPhlAn 4.2.5, `mpa_vOct22_CHOCOPhlAnSGB_202403`, and
 `metaphlan_v4`. The run refuses another MetaPhlAn index unless the explicit FORM
 index check is disabled. Record all three when validating a run.
 
+## Published outputs
+
+Each sample's taxonomic profile (`<sample>_<index>_profile.tsv`) and marker hits
+(`<sample>_<index>_bowtie2.tsv`) are published under `metaphlan/<index>/`.
+Compressed alignments (`<sample>_<index>.sam.bz2`) go under `metaphlan/bzip/`
+for a single database or `metaphlan/<index>/bzip/` when using multiple databases.
+
+Set `--metaphlan_publish_sam true` on the command line or `metaphlan_publish_sam: true`
+in the run YAML to also publish the raw `.sam` under `metaphlan/<index>/`. The default
+is `false` because raw SAM copies filled a DNAnexus head disk. Resuming with this
+setting disabled skips new raw copies. Existing published files stay in place.
+[#23](https://github.com/gutz-technologies/form-nextflow-pipeline/issues/23)
+
 ## Sources
 
 - [MetaPhlAn source and database installation](https://github.com/biobakery/MetaPhlAn).
