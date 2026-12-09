@@ -45,6 +45,16 @@ locks them to MetaPhlAn 4.2.5, `mpa_vOct22_CHOCOPhlAnSGB_202403`, and
 `metaphlan_v4`. The run refuses another MetaPhlAn index unless the explicit FORM
 index check is disabled. Record all three when validating a run.
 
+## Published outputs
+
+Per sample, under `metaphlan/<index>/`: the taxonomic profile
+(`<sample>_<index>_profile.tsv`) and the marker hits (`<sample>_<index>_bowtie2.tsv`).
+The SAM alignment is published only compressed, as `metaphlan/bzip/<sample>_<index>.sam.bz2`.
+The uncompressed `.sam` is several GB per sample, and publishing it filled a
+DNAnexus head disk ([#23](https://github.com/gutz-technologies/form-nextflow-pipeline/issues/23)).
+`--metaphlan_publish_sam true` publishes it too. FORM sets this in
+`conf/publish.config`; bioBakery's module is unchanged.
+
 ## Sources
 
 - [MetaPhlAn source and database installation](https://github.com/biobakery/MetaPhlAn).
