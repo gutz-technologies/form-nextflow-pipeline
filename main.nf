@@ -6,10 +6,22 @@ nextflow.enable.dsl=2
 
 include { FORM }       from './workflows/form.nf'
 include { run_header } from './biobakery/modules/utils/version_log/main.nf'
+include { MEDI }       from './subworkflows/medi.nf'
 
 workflow {
 
     log.info run_header()
+
+    // ── MEDI only, on reads an earlier run kept ───────────────────────────
+    // --medi_reads: a glob of FASTA/FASTQ files, or a .txt list with one
+    // path per line (optionally `sample<TAB>path`). Skips MGX entirely.
+    if (params.medi_reads) {
+        def missing = ['medi_db', 'medi_food_matches', 'medi_food_contents'].findAll { !params[it] }
+        if (missing)
+            error "ERROR: --medi_reads requires: " + missing.collect { "--${it}" }.join(', ')
+        MEDI(mediReads(params.medi_reads.toString()), '')
+        return
+    }
 
     // ── bioBakery's checks for an MGX run ─────────────────────────────────
     // bioBakery keeps these inline in its own main.nf, which cannot be
@@ -69,6 +81,31 @@ workflow {
     }
 
     FORM()
+}
+
+// [sample, reads] for --medi_reads. The sample is the file name without
+// HUMAnN's `_bowtie2_unaligned` suffix and the read extension, unless a list
+// line names it. Duplicate sample names stop the run.
+def mediReads(String spec) {
+    def strip = { String n -> n.replaceAll(/\.(fa|fasta|fna|fq|fastq)(\.gz)?$/, '').replaceAll(/_bowtie2_unaligned$/, '') }
+    def pairs
+    if (spec.endsWith('.txt')) {
+        pairs = file(spec, checkIfExists: true).readLines()*.trim().findAll { it && !it.startsWith('#') }.collect { line ->
+            def cols = line.split('\t')
+            def f = file(cols[-1], checkIfExists: true)
+            tuple(cols.size() > 1 ? cols[0] : strip(f.name), f)
+        }
+    } else {
+        def found = file(spec, checkIfExists: true)
+        pairs = (found instanceof List ? found : [found]).collect { f -> tuple(strip(f.name), f) }
+    }
+    if (!pairs)
+        error "ERROR: --medi_reads matched no files: ${spec}"
+    def dup = pairs.countBy { it[0] }.findAll { k, v -> v > 1 }.keySet()
+    if (dup)
+        error "ERROR: --medi_reads has ${dup.size()} duplicate sample name(s); name them in a list file (sample<TAB>path)."
+    log.info "MEDI only: ${pairs.size()} read file(s); DB ${params.medi_db}"
+    return Channel.fromList(pairs)
 }
 
 // Repeat the input check's result as the last thing the run prints, as
