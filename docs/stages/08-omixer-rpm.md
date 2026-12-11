@@ -4,16 +4,22 @@ omixer-rpm maps ortholog abundances to module abundance and coverage. For FORM,
 the intended input is the HUMAnN KO profile and the reference is the curated
 Gut-Brain Modules (GBMs) database.
 
-**State:** a local container and reference file exist; the FORM workflow module
-and its HUMAnN table adapter are still planned.
+**State:** implemented as `modules/gbm/omixer_rpm` (`--run_gbm true`, or
+`--gbm_kos` for GBM only on an existing merged KO table). It reproduces the
+CHILD/BIS/GEMMA TRE production method; `tests/check_gbm.sh` runs it on a
+synthetic table in CI. MARBLES delivery 1 GBMs were made with the same script
+on 2026-12-11.
 
 ## Software and major dependencies
 
 | Component | Version or identity | Evidence |
 | --- | --- | --- |
-| omixer-rpm | **1.1** | Downloaded release JAR matches the JAR in the inspected image |
-| Java | **OpenJDK 21.0.13**, Temurin `21.0.13+9` | Measured in the local image |
+| omixer-rpm | **1.2** (`v1.2.0` release, `omixer-rpm-1.2-all.jar`) | Used by the FORM module and the TRE production runs; SHA256 `d56efd6ec090a4235bbed58b4659da4faabf42ea17d127c23e3c38ad17d82ef1`, checked in every task |
+| Java | **Temurin 17.0.21** | `eclipse-temurin@sha256:57587209…` (multi-arch index); same JRE version as production |
 | HUMAnN KO regrouping | See [HUMAnN](04-humann.md) | Supplies ortholog abundances; its mapping release must be recorded |
+
+The rows below describe an earlier local image (omixer-rpm 1.1, Java 21) that
+the module does not use; they are kept as inventory history.
 
 Inspected image: `omixer-rpm:1.1-r1`, platform `linux/amd64`.
 The [software inventory](../reference/software-inventory.json) records its local
@@ -51,9 +57,20 @@ record that representation's checksum.
 
 ## Integration decisions
 
-The module needs a defined HUMAnN-to-KO matrix adapter, treatment of stratified
-rows, abundance normalization, coverage threshold, and scoring estimator.
-Preserve those choices in the YAML and run provenance. GBMs and the related
+Fixed to match production (nf-reads-profiler `infra/gbm_mapping.md`):
+
+| Choice | Setting |
+| --- | --- |
+| Input | HUMAnN merged RPK table of the `kos` regroup (`map_ko_uniref90.txt.gz`, v4-alpha full mapping) |
+| Rows | Unstratified KO rows only; `UNGROUPED`, `UNMAPPED` and `\|` species rows dropped; missing required KOs are 0 |
+| Definitions | `GBM.inputfile.txt` minus MGB012: 55 modules, 157 KOs |
+| Normalization | None (HUMAnN's abundance scale) |
+| omixer-rpm | **1.2** (`v1.2.0` release JAR, SHA256 `d56efd6e…`), `-a 1 -c 0.66 --complex-rule all -s median -e 2` |
+| Java | Temurin **17.0.21** (`eclipse-temurin` image pinned by digest) |
+
+Results are KO-only partial evidence: eggNOG/TIGRFAM steps are not annotated,
+so low coverage does not prove biological absence. Every choice and checksum is
+written to `gbm_provenance.tsv`. GBMs and the related
 Gut Metabolic Modules (GMMs) are different reference sets; select the GBM input
 file for this stage.
 
