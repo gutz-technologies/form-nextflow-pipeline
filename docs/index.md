@@ -16,7 +16,7 @@ for each component.
 | 5 | [BAQLaVa](stages/05-baqlava.md) | Viral profiling | Present in the pinned bioBakery submodule (optional branch); DNAnexus validation pending |
 | 6 | [StrainPhlAn](stages/06-strainphlan.md) | Cohort strain phylogenies | Present in the pinned bioBakery submodule (optional branch); DNAnexus validation pending |
 | 7 | [MEDI](stages/07-medi.md) | Food DNA and nutrient estimates | FORM modules present; DNAnexus validation pending |
-| 8 | [omixer-rpm](stages/08-omixer-rpm.md) | Gut-Brain Module abundance and coverage | FORM module planned |
+| 8 | [omixer-rpm](stages/08-omixer-rpm.md) | Gut-Brain Module abundance and coverage | FORM module (`--run_gbm`, `--gbm_kos`) |
 
 The order above is the documentation order. The workflow can run independent
 branches concurrently:

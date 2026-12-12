@@ -5,11 +5,24 @@ nextflow.enable.dsl=2
 // `nextflow.preview.topic` flag, so FORM needs Nextflow 25.04 or later.
 
 include { FORM }       from './workflows/form.nf'
+include { gbm_omixer_rpm } from './modules/gbm/omixer_rpm/main.nf'
 include { run_header } from './biobakery/modules/utils/version_log/main.nf'
 
 workflow {
 
     log.info run_header()
+
+    // ── GBM only, from an existing merged KO table ─────────────────────────
+    // --gbm_kos skips MGX and MEDI: no reads or other databases are needed.
+    if (params.gbm_kos) {
+        def missing = ['gbm_jar', 'gbm_definitions'].findAll { !params[it] }
+        if (missing)
+            error "ERROR: --gbm_kos requires: " + missing.collect { "--${it}" }.join(', ')
+        gbm_omixer_rpm(Channel.value(tuple('', file(params.gbm_kos, checkIfExists: true))),
+                       file(params.gbm_jar, checkIfExists: true),
+                       file(params.gbm_definitions, checkIfExists: true))
+        return
+    }
 
     // ── bioBakery's checks for an MGX run ─────────────────────────────────
     // bioBakery keeps these inline in its own main.nf, which cannot be
@@ -66,6 +79,17 @@ workflow {
     if (params.run_medi && params.medi_input == 'humann' &&
         (params.humann_bypass_nucleotide_search || (params.humann_options ?: '').contains('--bypass-nucleotide-search'))) {
         error "ERROR: medi_input humann needs HUMAnN's nucleotide-unaligned reads; drop the nucleotide-search bypass or use --medi_input kneaddata."
+    }
+
+    // ── GBM ───────────────────────────────────────────────────────────────
+    if (params.run_gbm && params.run_functional_profiling && !params.check_inputs_only) {
+        def missing = ['gbm_jar', 'gbm_definitions'].findAll { !params[it] }
+        if (missing)
+            error "ERROR: run_gbm requires: " + missing.collect { "--${it}" }.join(', ')
+        if (!params.run_humann_merge)
+            error "ERROR: run_gbm needs HUMAnN's merged tables (run_humann_merge true)."
+        if (!params.run_humann_regroup || !(params.humann_regroups ?: []).any { it.output_label == 'kos' })
+            error "ERROR: run_gbm needs HUMAnN's 'kos' regroup (humann_regroups with output_label kos)."
     }
 
     FORM()
