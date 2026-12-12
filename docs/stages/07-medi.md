@@ -4,10 +4,15 @@ MEDI classifies food-derived reads and estimates food abundance and nutrient
 content. FORM owns the MEDI process modules and connects them to bioBakery
 outputs.
 
-**State:** runs on DNAnexus Dev (2026-12-11) as MEDI only on kept reads
-(`--medi_reads`) with the one-VM profile `dnanexus_medi_local`: 8 public CHILD
-samples, 29 min, food calls matching the AWS (nf-reads-profiler) run of the same
-method. MEDI inside the full FORM run on DNAnexus is not yet tested.
+**State:** production-tested as MEDI only on kept reads (`--medi_reads`) with the
+one-VM profile `dnanexus_medi_local`:
+- DNAnexus Dev (2026-12-11/12): 8 public CHILD samples, food calls matching the AWS
+  (nf-reads-profiler) run of the same method.
+- Gutz Main (2026-12-12): MARBLES delivery 1, the first full cohort, 96 samples (94 unaligned
+  FASTA plus 2 controls given as several cleaned FASTQ each), 481 GB of reads, at `690fe82` on
+  `mem3_ssd1_v2_x96` (high): 54 min, $6.73, all per-sample and merged outputs written.
+
+MEDI inside the full FORM run on DNAnexus is not yet tested.
 
 ### MEDI on reads an earlier run kept, on one DNAnexus VM
 
@@ -22,10 +27,14 @@ outdir: 'dx://project-xxxx:/<results>'
 Launch the head on `--instance-type mem3_ssd1_v2_x96` (768 GB RAM, 3.6 TB disk).
 Every task runs on that VM. The first Kraken2 task mounts a 470 GB tmpfs (`medi_tmpfs_size`)
 and downloads the database (415 GiB) into it (~25 min); Kraken2 tasks then share the
-memory-mapped hash, 4 at a time, ~25 s per 1 GB sample. The hash must stay in RAM: on
+memory-mapped hash (one copy; each task's RSS counts it), 6 at a time with 16 CPUs, ~25 s per 1 GB sample. The hash must stay in RAM: on
 `mem3_ssd1_v2_x64` with the hash in the disk page cache, MARBLES d1 staged 481 GB of reads,
-the hash was evicted, and four Kraken2 tasks ran 15 h without finishing (2026-12-12). DNAnexus's `-GET-ENV` config pass runs
-no tasks.
+the hash was evicted, and four Kraken2 tasks ran 15 h without finishing (2026-12-12). DNAnexus's `-GET-ENV` config pass runs no tasks.
+
+Build the applet in a project that allows builds, with dxpy >= 0.422: an applet built with dx
+0.412 bundles an older nextaur plugin and fails in Gutz Main with `ERROR ~ Conversion = '4'` at
+`-GET-ENV`. A Dev-built applet runs in Main. A `.txt` list line is a path, or
+`sample<TAB>path[<TAB>path...]` (several files classified as one sample).
 
 Published: per sample, the filtered Kraken2 report and Bracken D/G/S counts; per run, merged
 D/G/S tables, lineage counts, `food_abundance.csv`, `food_content.csv` and three BIOM tables
