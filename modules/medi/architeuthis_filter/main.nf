@@ -5,7 +5,9 @@ nextflow.enable.dsl=2
 process architeuthis_filter {
     label 'medi_low'
     container params.medi_container
-    publishDir path: { "${params.outdir}/${subdir}medi/architeuthis" }, mode: 'copy'
+    // The filtered per-read .k2 is about the size of the input (~2 GB per MARBLES
+    // sample) and only feeds kraken_report; nf-reads-profiler never published it.
+    publishDir path: { "${params.outdir}/${subdir}medi/architeuthis" }, mode: 'copy', enabled: params.medi_publish_filtered_k2
     tag "$sample"
 
     input:

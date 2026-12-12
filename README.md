@@ -278,6 +278,8 @@ The DNAnexus interface has two launch inputs: `readsdir` and
 | `--medi_container` | `colinbrislawn/medi:1.0.1` | Kraken2, Architeuthis, Bracken and MEDI tools (arm64; use `cdiener/medi:1.0.1` on x86) |
 | `--medi_biom_container` | `colinbrislawn/metaphlan:4.2.4` | Python BIOM converter dependencies |
 | `--medi_multiqc_container` | `ghcr.io/multiqc/multiqc:v1.22.3` | MultiQC |
+| `--medi_reads` | `null` | MEDI only: reads an earlier run kept (glob, or a `.txt` list of paths or `sample<TAB>path`); skips MGX. See [MEDI](docs/stages/07-medi.md) |
+| `--medi_publish_filtered_k2` | `false` | Also publish Architeuthis's per-read `.k2` (as large as the reads) |
 
 FORM changes the generic bioBakery defaults to `--workflow mgx`,
 `--humann_version humann_v4a`, and MetaPhlAn index
@@ -330,6 +332,7 @@ tests/check_links.sh                   # bioBakery links are complete
 tests/check_form_mgx.sh                # form_mgx.nf matches the submodule
 python3 tests/check_form_version_lock.py # config and docs match the FORM lock
 tests/run_guards.sh                    # bad parameter combinations stop the run
+nextflow run . -stub-run -c tests/stub.config --medi_reads 'tests/medi_reads/*.fa' --outdir /tmp/medi-only
 nextflow run tests/medi_stub.nf -stub-run -c tests/stub.config --outdir /tmp/medi-stub
 ```
 

@@ -4,14 +4,38 @@ MEDI classifies food-derived reads and estimates food abundance and nutrient
 content. FORM owns the MEDI process modules and connects them to bioBakery
 outputs.
 
-**State:** modules and workflow wiring are present. DNAnexus container selection,
-reference staging, and an end-to-end deployment run still need validation.
+**State:** runs on DNAnexus Dev (2026-12-11) as MEDI only on kept reads
+(`--medi_reads`) with the one-VM profile `dnanexus_medi_local`: 8 public CHILD
+samples, 29 min, food calls matching the AWS (nf-reads-profiler) run of the same
+method. MEDI inside the full FORM run on DNAnexus is not yet tested.
+
+### MEDI on reads an earlier run kept, on one DNAnexus VM
+
+```yaml
+# run YAML (nextflow_params_file); applet built with --profile dnanexus_medi_local
+medi_reads: 'dx://project-xxxx:/<run>/humann/humann_v4a/unaligned_reads/*_bowtie2_unaligned.fa'  # or a .txt list
+medi_db_dx: 'project-xxxx:/09_workspaces/gutz/00_software/medi/releases/db-20260310'
+medi_image_dx: 'project-xxxx:file-xxxx'   # form-medi:1.0.1-c1166dc-amd64 (docker save | gzip)
+outdir: 'dx://project-xxxx:/<results>'
+```
+
+Launch the head on a VM with RAM above 450 GB, e.g. `--instance-type mem3_ssd1_v2_x64`.
+Every task runs on that VM. The first Kraken2 task downloads the database (415 GiB) to local
+disk and reads `hash.k2d` once into the page cache (~25 min); Kraken2 tasks then share the
+memory-mapped hash, 4 at a time, ~25 s per 1 GB sample. DNAnexus's `-GET-ENV` config pass runs
+no tasks.
+
+Published: per sample, the filtered Kraken2 report and Bracken D/G/S counts; per run, merged
+D/G/S tables, lineage counts, `food_abundance.csv`, `food_content.csv` and three BIOM tables
+(the same set nf-reads-profiler kept). Architeuthis's per-read `.k2` (as large as the reads)
+is published only with `--medi_publish_filtered_k2 true`. MultiQC 1.35 recognises none of the
+filtered reports, so `multiqc_report.html` is optional.
 
 ## Software and major dependencies
 
 | Component | Version evidence | Role |
 | --- | --- | --- |
-| MEDI | Image tag **1.0.1**; installed distribution/source correspondence not yet inspected | Food quantification scripts |
+| MEDI | **1.0.1** (`c1166dc`) in `containers/medi/Dockerfile`; the build checks the commit | Food quantification scripts (`quantify.R` counts `d__Bacteria`; 0.2.1 counted `k__Bacteria` and reported 0) |
 | Kraken2 | **2.1.3** in the upstream 1.0.1 environment | Read classification |
 | Bracken | **2.6.0** in that environment | Abundance estimation; FORM uses 150 bp distributions |
 | Architeuthis | **>=0.5.0**, exact installed version pending | Mapping filtering, taxonomy merge, lineage |
