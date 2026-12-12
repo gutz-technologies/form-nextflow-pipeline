@@ -14,7 +14,7 @@ workflow {
 
     // ── MEDI only, on reads an earlier run kept ───────────────────────────
     // --medi_reads: a glob of FASTA/FASTQ files, or a .txt list with one
-    // path per line (optionally `sample<TAB>path`). Skips MGX entirely.
+    // path per line, or `sample<TAB>path[<TAB>path...]`. Skips MGX entirely.
     if (params.medi_reads) {
         // DNAnexus runs Nextflow twice: first as `<job>-GET-ENV`, only to read
         // the config. With the dnanexus executor that pass stops early; with the
@@ -100,8 +100,13 @@ def mediReads(String spec) {
     if (spec.endsWith('.txt')) {
         pairs = file(spec, checkIfExists: true).readLines()*.trim().findAll { it && !it.startsWith('#') }.collect { line ->
             def cols = line.split('\t')
-            def f = file(cols[-1], checkIfExists: true)
-            tuple(cols.size() > 1 ? cols[0] : strip(f.name), f)
+            if (cols.size() == 1) {
+                def f = file(cols[0], checkIfExists: true)
+                return tuple(strip(f.name), f)
+            }
+            // sample<TAB>path[<TAB>path...]: several files are classified as one sample.
+            def fs = cols[1..-1].collect { file(it, checkIfExists: true) }
+            tuple(cols[0], fs.size() == 1 ? fs[0] : fs)
         }
     } else {
         def found = file(spec)

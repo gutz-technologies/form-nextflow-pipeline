@@ -18,7 +18,9 @@ process kraken {
     tuple val(sample), path("*.k2"), path("*.tsv")
 
     script:
-    def gzip = reads.name.endsWith('.gz') ? '--gzip-compressed' : ''
+    // One file, or several classified together as one sample (not as pairs).
+    def files = reads instanceof List ? reads : [reads]
+    def gzip = files[0].name.endsWith('.gz') ? '--gzip-compressed' : ''
     """
     kraken2 \\
         --db ${params.medi_db} \\
@@ -28,7 +30,7 @@ process kraken {
         ${gzip} \\
         --output ${sample}.k2 \\
         --report ${sample}.tsv \\
-        ${reads}
+        ${files.join(' ')}
     """
 
     stub:
