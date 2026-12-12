@@ -104,8 +104,8 @@ def mediReads(String spec) {
             tuple(cols.size() > 1 ? cols[0] : strip(f.name), f)
         }
     } else {
-        def found = file(spec, checkIfExists: true)
-        pairs = (found instanceof List ? found : [found]).collect { f -> tuple(strip(f.name), f) }
+        def found = file(spec)
+        pairs = (found instanceof List ? found : [found]).findAll { it.exists() }.collect { f -> tuple(strip(f.name), f) }
     }
     if (!pairs)
         error "ERROR: --medi_reads matched no files: ${spec}"

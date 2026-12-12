@@ -67,6 +67,13 @@ jobs:
       - name: MEDI stub run
         run: nextflow run tests/medi_stub.nf -stub-run -c tests/stub.config --outdir stub
 
+      - name: MEDI only on kept reads (--medi_reads, stub)
+        run: |
+          nextflow run . -stub-run -c tests/stub.config --medi_reads 'tests/medi_reads/*.fa' --outdir medi-only
+          test -e medi-only/medi/food_abundance.csv && test ! -e medi-only/medi/architeuthis
+          nextflow run . -stub-run -c tests/stub.config -name ci-GET-ENV --medi_reads 'tests/medi_reads/*.fa' --outdir get-env
+          test ! -e get-env/medi
+
       - name: KneadData checksum file
         run: tests/check_kneaddata_checksums.sh
 
