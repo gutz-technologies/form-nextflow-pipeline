@@ -16,6 +16,14 @@ workflow {
     // --medi_reads: a glob of FASTA/FASTQ files, or a .txt list with one
     // path per line (optionally `sample<TAB>path`). Skips MGX entirely.
     if (params.medi_reads) {
+        // DNAnexus runs Nextflow twice: first as `<job>-GET-ENV`, only to read
+        // the config. With the dnanexus executor that pass stops early; with the
+        // local executor (dnanexus_medi_local) it would run every task, and the
+        // real pass would then fail to overwrite what it published. Skip it.
+        if (workflow.runName.endsWith('-GET-ENV')) {
+            log.info "DNAnexus config pass (${workflow.runName}): no tasks run."
+            return
+        }
         def missing = ['medi_db', 'medi_food_matches', 'medi_food_contents'].findAll { !params[it] }
         if (missing)
             error "ERROR: --medi_reads requires: " + missing.collect { "--${it}" }.join(', ')

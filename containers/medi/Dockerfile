@@ -1,7 +1,10 @@
-# FORM MEDI 1.0.1 image (x86 and arm). Adapted from nf-reads-profiler docker/medi;
-# base pinned by digest. Build: docker buildx build --platform linux/amd64 - < containers/medi/Dockerfile
-
+# FORM MEDI 1.0.1 image (x86 and arm): MEDI tag 1.0.1 = c1166dc, the same
+# version as the AWS baseline image colinbrislawn/medi:1.0.1. Adapted from
+# nf-reads-profiler docker/medi (branch medi-1.0.1); base pinned by digest.
+# Build: docker buildx build --platform linux/amd64 - < containers/medi/Dockerfile
 FROM condaforge/miniforge3@sha256:006e761a6dcdb6e19e885c54616cad054c960a1191ce92fdf6fbbb9b34e9a279
+
+ARG MEDI_VERSION=1.0.1
 
 RUN mamba install -y -c conda-forge -c bioconda \
     "python>=3.8" \
@@ -22,8 +25,8 @@ RUN mamba install -y -c conda-forge -c bioconda \
     r-magrittr \
     r-futile.logger \
     bioconductor-biostrings \
-    taxonkit \
-    "architeuthis>=0.4.0" \
+    "taxonkit>=0.20.0" \
+    "architeuthis>=0.5.0" \
     gxx \
     && mamba clean --all --yes
 
@@ -36,8 +39,8 @@ ENV PATH="/opt/bracken:${PATH}"
 
 # Install MEDI pipeline scripts and compile kraken2-report from source
 # (pre-built binary in repo is x86; Makefile recompiles for the target arch)
-RUN git clone --branch 0.2.1 --depth 1 https://github.com/Gibbons-Lab/medi.git /opt/medi \
-    && cd /opt/medi \
+RUN git clone --branch ${MEDI_VERSION} --depth 1 https://github.com/Gibbons-Lab/medi.git /opt/medi \
+    && cd /opt/medi && test "$(git rev-parse --short=7 HEAD)" = c1166dc \
     && make repo \
     && make report \
     && cp                  bin/fixk2report.R            bin/quantify.R            bin/kraken2-report /usr/local/bin/ \
