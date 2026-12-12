@@ -19,10 +19,12 @@ medi_image_dx: 'project-xxxx:file-xxxx'   # form-medi:1.0.1-c1166dc-amd64 (docke
 outdir: 'dx://project-xxxx:/<results>'
 ```
 
-Launch the head on a VM with RAM above 450 GB, e.g. `--instance-type mem3_ssd1_v2_x64`.
-Every task runs on that VM. The first Kraken2 task downloads the database (415 GiB) to local
-disk and reads `hash.k2d` once into the page cache (~25 min); Kraken2 tasks then share the
-memory-mapped hash, 4 at a time, ~25 s per 1 GB sample. DNAnexus's `-GET-ENV` config pass runs
+Launch the head on `--instance-type mem3_ssd1_v2_x96` (768 GB RAM, 3.6 TB disk).
+Every task runs on that VM. The first Kraken2 task mounts a 470 GB tmpfs (`medi_tmpfs_size`)
+and downloads the database (415 GiB) into it (~25 min); Kraken2 tasks then share the
+memory-mapped hash, 4 at a time, ~25 s per 1 GB sample. The hash must stay in RAM: on
+`mem3_ssd1_v2_x64` with the hash in the disk page cache, MARBLES d1 staged 481 GB of reads,
+the hash was evicted, and four Kraken2 tasks ran 15 h without finishing (2026-12-12). DNAnexus's `-GET-ENV` config pass runs
 no tasks.
 
 Published: per sample, the filtered Kraken2 report and Bracken D/G/S counts; per run, merged
