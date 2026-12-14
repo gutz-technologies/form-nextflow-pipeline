@@ -16,8 +16,13 @@ workflow {
     // included, so they are repeated here for the one workflow FORM runs.
     if (params.workflow != 'mgx')
         error "ERROR: FORM runs the mgx workflow only (got ${params.workflow})."
-    if (!params.readsdir)
-        error "ERROR: --readsdir is required. Example: --readsdir /path/to/fastqs"
+    // bioBakery's read_input takes either a folder or a samplesheet
+    // (sample,read_1,read_2). A samplesheet is how a cleanup run picks out
+    // some samples and keeps their IDs, so their cached tasks are reused.
+    if (!params.readsdir && !params.samplesheet)
+        error "ERROR: --readsdir or --samplesheet is required. Example: --readsdir /path/to/fastqs"
+    if (params.readsdir && params.samplesheet)
+        error "ERROR: give --readsdir or --samplesheet, not both."
     if (params.check_inputs_only && !params.check_inputs)
         error "ERROR: --check_inputs_only true needs --check_inputs true."
 
