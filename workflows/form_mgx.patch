@@ -1,15 +1,17 @@
 --- a/workflows/mgx.nf
 +++ b/workflows/mgx.nf
-@@ -20,6 +20,8 @@
+@@ -20,6 +20,10 @@
      main:
      def no_file = file("${projectDir}/assets/NO_FILE")
      unaligned_reads_ch = Channel.empty()
 +    cleaned            = Channel.empty()
 +    read_counts_ch     = Channel.empty()
++    metaphlan_merged_ch = Channel.empty()
++    humann_merged_ch    = Channel.empty()
  
      // ── Build input channel ────────────────────────────────────────────────
      // Discovery and samplesheet modes emit the same canonical read channel.
-@@ -37,6 +39,7 @@
+@@ -37,6 +41,7 @@
          if (params.run_qc) {
              QUALITY_CONTROL(read_ch, [params.host_genome], '')
              cleaned = QUALITY_CONTROL.out.reads
@@ -17,7 +19,23 @@
  
              // Enabled only by an explicit bring-up profile/parameter. The input is
              // the all-sample aggregate, so the intentional failure cannot happen
-@@ -114,5 +117,8 @@
+@@ -59,6 +64,7 @@
+         // ── Taxonomic profiling (MetaPhlAn) ───────────────────────────────────
+         if (!params.stop_after_qc && params.run_taxonomic_profiling) {
+             TAXONOMIC_PROFILING(cleaned, '')
++            metaphlan_merged_ch = TAXONOMIC_PROFILING.out.merged
+         }
+ 
+         // Functional, viral and strain profiling all consume MetaPhlAn output, so
+@@ -79,6 +85,7 @@
+         if (!params.stop_after_qc && params.run_functional_profiling) {
+             FUNCTIONAL_PROFILING(cleaned, TAXONOMIC_PROFILING.out.profile, '')
+             unaligned_reads_ch = FUNCTIONAL_PROFILING.out.unaligned_reads
++            humann_merged_ch = FUNCTIONAL_PROFILING.out.merged_tables
+         }
+ 
+         // ── Viral profiling (BAQLaVa) ──────────────────────────────────────────
+@@ -114,5 +121,11 @@
      }
  
      emit:
@@ -25,4 +43,7 @@
 +    cleaned         = cleaned            // [meta, reads] after QC, or merged raw pairs with --run_qc false
 +    read_counts     = read_counts_ch     // KneadData read-count table
      unaligned_reads = unaligned_reads_ch // [database context, sample, nucleotide-unaligned FASTA]
++    // FORM: merged tables for one BIOM per table (empty when the step does not run)
++    metaphlan_merged = metaphlan_merged_ch // [database context, merged_metaphlan_profiles.tsv]
++    humann_merged    = humann_merged_ch    // [database context, merged_<feature>_<version>.tsv], one per table
  }
