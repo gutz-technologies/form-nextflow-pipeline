@@ -24,7 +24,8 @@ expect() {
 }
 
 expect "FORM runs the mgx workflow only"          "${base[@]}" --workflow mtx
-expect "--readsdir is required"                   --outdir out --medi_db /d --medi_food_matches /d --medi_food_contents /d
+expect "--readsdir or --samplesheet is required"                   --outdir out --medi_db /d --medi_food_matches /d --medi_food_contents /d
+expect "give --readsdir or --samplesheet, not both" "${base[@]}" --samplesheet "$root/README.md"
 expect "--check_inputs_only true needs"           "${base[@]}" --check_inputs_only true --check_inputs false
 expect "medi_input must be humann or kneaddata"   "${base[@]}" --medi_input bogus
 expect "medi_input kneaddata requires run_qc"     "${base[@]}" --medi_input kneaddata --run_qc false
