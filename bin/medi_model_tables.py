@@ -383,7 +383,18 @@ def build(args):
         if not content.empty:
             content = content[~content['sample_id'].isin(drop)]
 
-    observed = set(abundance.loc[has_food(abundance), 'sample_id'].astype(str)) if not abundance.empty else set()
+    calls = abundance.loc[has_food(abundance)]
+    observed = set()
+    if not calls.empty:
+        observed = set(calls['sample_id'])
+        # The legacy converter skips bad cells. Validate before writing either
+        # food matrix so malformed values cannot silently turn into zeros.
+        for column in ('reads', 'relative_abundance'):
+            if column not in calls:
+                fail(f"food_abundance.csv is missing {column}")
+            values = pd.to_numeric(calls[column], errors='coerce')
+            if not (np.isfinite(values) & (values >= 0)).all():
+                fail(f"food_abundance.csv: invalid {column} for a food call")
     if not content.empty:
         # quantify.R includes blank placeholders for samples without hits.
         called = content.loc[content['compound_id'].notna(), 'sample_id']

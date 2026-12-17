@@ -216,6 +216,17 @@ class Failures(ModelCase):
         self.assertIn('without a matching food call', proc.stderr)
         self.assertFalse(os.path.exists(self.out))
 
+    def test_invalid_food_values_fail_before_writing(self):
+        for column, value in [('reads', 'bad'), ('reads', ''), ('reads', '-1'),
+                              ('relative_abundance', 'inf'), ('relative_abundance', 'NaN')]:
+            with self.subTest(column=column, value=value):
+                df = pd.read_csv(ABUNDANCE, dtype=str, keep_default_na=False)
+                df.loc[0, column] = value
+                path = self.write('invalid.csv', df.to_csv(index=False))
+                proc = self.mixed('--food-abundance', path, ok=False)
+                self.assertIn(f'invalid {column}', proc.stderr)
+                self.assertFalse(os.path.exists(self.out))
+
     def test_bad_medi_input_fails(self):
         roster = self.roster([('synA', 'kneaddata')])
         proc = self.run_model('--roster', roster, '--completed', self.write('c.txt', ''), ok=False)
