@@ -2,7 +2,8 @@ name: CI
 
 # MGX needs KneadData, MetaPhlAn, HUMAnN and their databases, so it cannot run
 # here. CI checks what can go wrong without them: config, wiring, the symlinks
-# into biobakery/, the parameter guards, and a stub run of MEDI.
+# into biobakery/, the parameter guards, the BIOM converter, and stub runs of
+# the BIOM step and MEDI.
 
 on:
   push:
@@ -63,6 +64,14 @@ jobs:
 
       - name: Parameter guards
         run: tests/run_guards.sh
+
+      - name: BIOM tables (converter on two small merged tables)
+        run: |
+          python3 -m pip install --quiet biom-format
+          tests/check_bioms.sh
+
+      - name: BIOM step stub run
+        run: nextflow run tests/bioms_stub.nf -stub-run -c tests/stub.config --humann_version humann_v4a --outdir stub-bioms
 
       - name: MEDI stub run
         run: nextflow run tests/medi_stub.nf -stub-run -c tests/stub.config --outdir stub

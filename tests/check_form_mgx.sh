@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # workflows/form_mgx.nf is bioBakery's workflows/mgx.nf from the pinned
 # submodule, plus workflows/form_mgx.patch, with its includes pointed into
-# biobakery/. The patch adds two emits FORM reads and upstream MGX lacks:
-# cleaned reads and KneadData's read-count table. A submodule bump must
+# biobakery/. The patch adds emits FORM reads and upstream MGX lacks:
+# cleaned reads, KneadData's read-count table, and the merged MetaPhlAn and
+# HUMAnN tables (for the BIOM step). A submodule bump must
 # regenerate it.
 #
 #   tests/check_form_mgx.sh         fail if form_mgx.nf differs from what it should be

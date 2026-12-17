@@ -20,6 +20,7 @@ nav = [
     { "6. StrainPhlAn" = "stages/06-strainphlan.md" },
     { "7. MEDI" = "stages/07-medi.md" },
     { "8. omixer-rpm (Gut-Brain Modules)" = "stages/08-omixer-rpm.md" },
+    { "9. BIOM tables" = "stages/09-bioms.md" },
   ] },
   { "Reference" = [
     { "Software versions" = "reference/versions.md" },
