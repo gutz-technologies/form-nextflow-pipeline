@@ -69,10 +69,11 @@ workflow FORM {
     }
 
     // ── Gut-brain modules (GBM) from HUMAnN's merged KO table ──────────────
-    if (params.run_gbm && params.run_functional_profiling && !params.check_inputs_only) {
-        kos = MGX.out.humann_raw
-            .filter { db, label, f -> label == 'kos' }
-            .map { db, label, f -> tuple(db, f) }
+    if (params.run_gbm && !params.check_inputs_only && !params.stop_after_qc) {
+        // humann_join emits both raw and _relab tables. Match only the raw KO file.
+        kos = MGX.out.humann_merged
+            .filter { db, f -> f.name == "merged_kos_${params.humann_version}.tsv" }
+            .ifEmpty { error "ERROR: GBM requested but HUMAnN produced no merged KO table." }
         // Staging fails the task if either file is missing; -preview stays file-free.
         gbm_omixer_rpm(kos, file(params.gbm_jar), file(params.gbm_definitions))
     }

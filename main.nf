@@ -18,9 +18,7 @@ workflow {
     // ── GBM only, from an existing merged KO table ─────────────────────────
     // --gbm_kos skips MGX and MEDI: no reads or other databases are needed.
     if (params.gbm_kos) {
-        def missing = ['gbm_jar', 'gbm_definitions'].findAll { !params[it] }
-        if (missing)
-            error "ERROR: --gbm_kos requires: " + missing.collect { "--${it}" }.join(', ')
+        checkGbmInputs('--gbm_kos')
         gbm_omixer_rpm(Channel.value(tuple('', file(params.gbm_kos, checkIfExists: true))),
                        file(params.gbm_jar, checkIfExists: true),
                        file(params.gbm_definitions, checkIfExists: true))
@@ -109,10 +107,10 @@ workflow {
     }
 
     // ── GBM ───────────────────────────────────────────────────────────────
-    if (params.run_gbm && params.run_functional_profiling && !params.check_inputs_only) {
-        def missing = ['gbm_jar', 'gbm_definitions'].findAll { !params[it] }
-        if (missing)
-            error "ERROR: run_gbm requires: " + missing.collect { "--${it}" }.join(', ')
+    if (params.run_gbm && !params.check_inputs_only && !params.stop_after_qc) {
+        if (!params.run_functional_profiling)
+            error "ERROR: run_gbm requires run_functional_profiling true."
+        checkGbmInputs('run_gbm')
         if (!params.run_humann_merge)
             error "ERROR: run_gbm needs HUMAnN's merged tables (run_humann_merge true)."
         if (!params.run_humann_regroup || !(params.humann_regroups ?: []).any { it.output_label == 'kos' })
@@ -120,6 +118,15 @@ workflow {
     }
 
     FORM()
+}
+
+def checkGbmInputs(String mode) {
+    def missing = ['gbm_jar', 'gbm_definitions'].findAll { !params[it] }
+    if (missing)
+        error "ERROR: ${mode} requires: " + missing.collect { "--${it}" }.join(', ')
+    def cutoff = params.gbm_coverage?.toString()
+    if (!cutoff?.isBigDecimal() || cutoff.toBigDecimal() < 0 || cutoff.toBigDecimal() > 1)
+        error "ERROR: --gbm_coverage must be a fraction between 0 and 1."
 }
 
 // [sample, reads] for --medi_reads. The sample is the file name without

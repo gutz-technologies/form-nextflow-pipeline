@@ -33,6 +33,8 @@ expect "medi_input kneaddata requires run_qc"     "${base[@]}" --medi_input knea
 expect "medi_input humann requires run_functional_profiling" "${base[@]}" --run_functional_profiling false
 expect "requires humann_version humann_v4a"       "${base[@]}" --humann_version humann_v37
 expect "run_medi requires: --medi_db"             --readsdir "$root/biobakery/tests/data/rawfastq" --outdir out
+expect "run_gbm requires run_functional_profiling" "${base[@]}" --run_medi false --run_functional_profiling false --run_gbm true
+expect "--gbm_coverage must be a fraction"          "${base[@]}" "${gbm[@]}" --gbm_coverage 66
 expect "run_gbm requires: --gbm_jar"              "${base[@]}" --run_gbm true
 expect "run_gbm needs HUMAnN's 'kos' regroup"     "${base[@]}" "${gbm[@]}"
 expect "run_gbm needs HUMAnN's merged tables"     "${base[@]}" "${gbm[@]}" --run_humann_merge false

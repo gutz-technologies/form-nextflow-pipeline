@@ -26,7 +26,6 @@ workflow MGX {
     read_counts_ch     = Channel.empty()
     metaphlan_merged_ch = Channel.empty()
     humann_merged_ch    = Channel.empty()
-    humann_raw_ch       = Channel.empty()
 
     // ── Build input channel ────────────────────────────────────────────────
     // Discovery and samplesheet modes emit the same canonical read channel.
@@ -89,7 +88,6 @@ workflow MGX {
             FUNCTIONAL_PROFILING(cleaned, TAXONOMIC_PROFILING.out.profile, '')
             unaligned_reads_ch = FUNCTIONAL_PROFILING.out.unaligned_reads
             humann_merged_ch = FUNCTIONAL_PROFILING.out.merged_tables
-            humann_raw_ch = FUNCTIONAL_PROFILING.out.merged
         }
 
         // ── Viral profiling (BAQLaVa) ──────────────────────────────────────────
@@ -132,5 +130,4 @@ workflow MGX {
     // FORM: merged tables for one BIOM per table (empty when the step does not run)
     metaphlan_merged = metaphlan_merged_ch // [database context, merged_metaphlan_profiles.tsv]
     humann_merged    = humann_merged_ch    // [database context, merged_<feature>_<version>.tsv], one per table
-    humann_raw       = humann_raw_ch // [database context, label, raw RPK table] for GBM
 }
