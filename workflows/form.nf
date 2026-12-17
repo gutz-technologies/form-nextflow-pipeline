@@ -4,6 +4,7 @@ nextflow.enable.dsl=2
 include { MGX  } from './form_mgx.nf'
 include { MEDI } from '../subworkflows/medi.nf'
 include { KNEADDATA_CHECKSUMS } from '../modules/kneaddata/checksums.nf'
+include { gbm_omixer_rpm } from '../modules/gbm/omixer_rpm/main.nf'
 include { form_bioms } from '../modules/bioms/main.nf'
 
 // bioBakery MGX, then MEDI on the reads MGX hands back. form_mgx.nf is
@@ -65,6 +66,16 @@ workflow FORM {
             ? MGX.out.cleaned.map { meta, r -> tuple(meta.id, r) }
             : MGX.out.unaligned_reads.map { db, sample, fa -> tuple(sample, fa) }
         MEDI(medi_reads, '')
+    }
+
+    // ── Gut-brain modules (GBM) from HUMAnN's merged KO table ──────────────
+    if (params.run_gbm && !params.check_inputs_only && !params.stop_after_qc) {
+        // humann_join emits both raw and _relab tables. Match only the raw KO file.
+        kos = MGX.out.humann_merged
+            .filter { db, f -> f.name == "merged_kos_${params.humann_version}.tsv" }
+            .ifEmpty { error "ERROR: GBM requested but HUMAnN produced no merged KO table." }
+        // Staging fails the task if either file is missing; -preview stays file-free.
+        gbm_omixer_rpm(kos, file(params.gbm_jar), file(params.gbm_definitions))
     }
 
     emit:

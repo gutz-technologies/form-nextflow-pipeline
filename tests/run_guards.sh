@@ -9,6 +9,7 @@ cd "$work"
 
 base=(--readsdir "$root/biobakery/tests/data/rawfastq" --outdir out
       --medi_db /dummy --medi_food_matches /dummy --medi_food_contents /dummy)
+gbm=(--run_gbm true --gbm_jar /dummy --gbm_definitions /dummy)
 status=0
 
 expect() {
@@ -32,6 +33,13 @@ expect "medi_input kneaddata requires run_qc"     "${base[@]}" --medi_input knea
 expect "medi_input humann requires run_functional_profiling" "${base[@]}" --run_functional_profiling false
 expect "requires humann_version humann_v4a"       "${base[@]}" --humann_version humann_v37
 expect "run_medi requires: --medi_db"             --readsdir "$root/biobakery/tests/data/rawfastq" --outdir out
+expect "run_gbm requires run_functional_profiling" "${base[@]}" --run_medi false --run_functional_profiling false --run_gbm true
+expect "--gbm_coverage must be a fraction"          "${base[@]}" "${gbm[@]}" --gbm_coverage 66
+expect "run_gbm requires: --gbm_jar"              "${base[@]}" --run_gbm true
+expect "run_gbm needs HUMAnN's 'kos' regroup"     "${base[@]}" "${gbm[@]}"
+expect "run_gbm needs HUMAnN's merged tables"     "${base[@]}" "${gbm[@]}" --run_humann_merge false
+expect "--gbm_kos and --medi_reads"               --outdir out --gbm_kos /d --medi_reads /d
+expect "--gbm_kos requires: --gbm_jar"            --outdir out --gbm_kos /d
 expect "remove --remove-temp-output"              "${base[@]}" --humann_options=--remove-temp-output
 expect "drop the nucleotide-search bypass"        "${base[@]}" --humann_bypass_nucleotide_search true
 expect "drop the nucleotide-search bypass"        "${base[@]}" --humann_options=--bypass-nucleotide-search

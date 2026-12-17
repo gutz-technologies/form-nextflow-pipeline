@@ -5,12 +5,25 @@ nextflow.enable.dsl=2
 // `nextflow.preview.topic` flag, so FORM needs Nextflow 25.04 or later.
 
 include { FORM }       from './workflows/form.nf'
+include { gbm_omixer_rpm } from './modules/gbm/omixer_rpm/main.nf'
 include { run_header } from './biobakery/modules/utils/version_log/main.nf'
 include { MEDI }       from './subworkflows/medi.nf'
 
 workflow {
 
     log.info run_header()
+
+    if (params.gbm_kos && params.medi_reads)
+        error "ERROR: --gbm_kos and --medi_reads are separate standalone modes."
+    // ── GBM only, from an existing merged KO table ─────────────────────────
+    // --gbm_kos skips MGX and MEDI: no reads or other databases are needed.
+    if (params.gbm_kos) {
+        checkGbmInputs('--gbm_kos')
+        gbm_omixer_rpm(Channel.value(tuple('', file(params.gbm_kos, checkIfExists: true))),
+                       file(params.gbm_jar, checkIfExists: true),
+                       file(params.gbm_definitions, checkIfExists: true))
+        return
+    }
 
     // ── MEDI only, on reads an earlier run kept ───────────────────────────
     // --medi_reads: a glob of FASTA/FASTQ files, or a .txt list with one
@@ -93,7 +106,27 @@ workflow {
         error "ERROR: medi_input humann needs HUMAnN's nucleotide-unaligned reads; drop the nucleotide-search bypass or use --medi_input kneaddata."
     }
 
+    // ── GBM ───────────────────────────────────────────────────────────────
+    if (params.run_gbm && !params.check_inputs_only && !params.stop_after_qc) {
+        if (!params.run_functional_profiling)
+            error "ERROR: run_gbm requires run_functional_profiling true."
+        checkGbmInputs('run_gbm')
+        if (!params.run_humann_merge)
+            error "ERROR: run_gbm needs HUMAnN's merged tables (run_humann_merge true)."
+        if (!params.run_humann_regroup || !(params.humann_regroups ?: []).any { it.output_label == 'kos' })
+            error "ERROR: run_gbm needs HUMAnN's 'kos' regroup (humann_regroups with output_label kos)."
+    }
+
     FORM()
+}
+
+def checkGbmInputs(String mode) {
+    def missing = ['gbm_jar', 'gbm_definitions'].findAll { !params[it] }
+    if (missing)
+        error "ERROR: ${mode} requires: " + missing.collect { "--${it}" }.join(', ')
+    def cutoff = params.gbm_coverage?.toString()
+    if (!cutoff?.isBigDecimal() || cutoff.toBigDecimal() < 0 || cutoff.toBigDecimal() > 1)
+        error "ERROR: --gbm_coverage must be a fraction between 0 and 1."
 }
 
 // [sample, reads] for --medi_reads. The sample is the file name without

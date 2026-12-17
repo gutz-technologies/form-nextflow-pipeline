@@ -24,7 +24,7 @@ this decision and the immutable image references.
 | 5 | [BAQLaVa](../stages/05-baqlava.md) | **1.2.0.dev0**, source `629c744a553eb534be457050ca8b7b33f177e0da` in recipe | Installed distribution; source recipe pin |
 | 6 | [StrainPhlAn](../stages/06-strainphlan.md) | **4.2.5** | `strainphlan --version` in MetaPhlAn image |
 | 7 | [MEDI](../stages/07-medi.md) | **1.0.1** image tag | FORM default; installed contents still need inspection |
-| 8 | [omixer-rpm](../stages/08-omixer-rpm.md) | **1.1** | Release JAR and local-image JAR SHA256 agree |
+| 8 | [omixer-rpm](../stages/08-omixer-rpm.md) | **1.2** | `v1.2.0` release JAR; SHA256 checked in every GBM task (Temurin 17.0.21) |
 
 Full image IDs, available registry digests, Conda builds, Python distribution
 versions, source snapshot hashes, and inspection scope are in

@@ -257,7 +257,7 @@ bundle or both tested x86 MEDI images. The current default MEDI images are ARM.
 Do not present the MEDI branch as copy-and-run on an x86 workstation or Harvard
 FASRC until those artifacts are published and verified.
 
-The planned samplesheet and omixer-rpm modules are not implemented.
+The planned samplesheet module is not implemented.
 
 ### DNAnexus launch
 
@@ -265,6 +265,30 @@ The DNAnexus interface has two launch inputs: `readsdir` and
 `nextflow_params_file`. Put all other settings in the run YAML. Do not use
 `-profile dnanexus` yet. The repository does not contain that profile. See the
 [DNAnexus interface](docs/reference/dnanexus.md) for the deployment state.
+
+## Gut-brain modules
+
+| Param | Default | Description |
+|---|---|---|
+| `--run_gbm` | `false` | Gut-brain modules (omixer-rpm) from HUMAnN's merged KO table; needs a `kos` regroup and merged tables |
+| `--gbm_jar` | *required with GBM* | `omixer-rpm-1.2-all.jar` ([raeslab/omixer-rpm v1.2.0](https://github.com/raeslab/omixer-rpm/releases/tag/v1.2.0)); SHA256 checked in the task |
+| `--gbm_definitions` | *required with GBM* | `GBM.inputfile.txt` (raeslab/GBMs `21a2875d`, LF); SHA256 checked in the task |
+| `--gbm_kos` | `null` | GBM only: run omixer-rpm on an existing `merged_kos_<version>.tsv` and skip MGX and MEDI |
+| `--gbm_coverage` | `0.66` | omixer-rpm module coverage cutoff |
+
+GBM follows the CHILD/BIS/GEMMA production method: GBM definitions minus
+MGB012 (55 modules, 157 KOs), unstratified KO rows on HUMAnN's abundance scale,
+omixer-rpm 1.2 with `--complex-rule all` and the median estimator, Temurin
+17.0.21. Outputs under `<outdir>/gbm/`: `gbm_modules_abundance.tsv`,
+`gbm_modules_coverage.tsv`, the KO input, the 55 definitions and
+`gbm_provenance.tsv` (settings and SHA256 of every input and output). For a
+table the pipeline already wrote:
+
+```bash
+nextflow run . -profile <site>,form_docker --outdir gbm_run \
+  --gbm_kos results/humann/humann_v4a/merged/merged_kos_humann_v4a.tsv \
+  --gbm_jar omixer-rpm-1.2-all.jar --gbm_definitions GBM.inputfile.txt
+```
 
 ## Parameters and limits
 
@@ -334,6 +358,7 @@ python3 tests/check_form_version_lock.py # config and docs match the FORM lock
 tests/run_guards.sh                    # bad parameter combinations stop the run
 nextflow run . -stub-run -c tests/stub.config --medi_reads 'tests/medi_reads/*.fa' --outdir /tmp/medi-only
 nextflow run tests/medi_stub.nf -stub-run -c tests/stub.config --outdir /tmp/medi-stub
+tests/check_gbm.sh                     # real omixer-rpm on a synthetic KO table (docker, network)
 ```
 
 CI (`.github/workflows/ci.yml`) runs these, plus a `-preview` of the full
