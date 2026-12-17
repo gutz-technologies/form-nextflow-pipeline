@@ -351,6 +351,13 @@ def build(args):
 
     abundance = read_medi_csv(args.food_abundance)
     content = read_medi_csv(args.food_content)
+    # Nextflow stages two NO_FILE placeholders when there are no ranks to
+    # quantify. Bracken completion alone cannot establish a negative result.
+    paths = (args.food_abundance, args.food_content)
+    if (any(paths) or any(kind != 'none' for kind, _ in roster.values())) and not all(paths):
+        fail("provide both --food-abundance and --food-content for samples with input")
+    if sum(os.path.basename(path or '') == 'NO_FILE' for path in paths) == 1:
+        fail("expected two quantification CSVs or two NO_FILE placeholders")
     for name, df in (('food_abundance.csv', abundance), ('food_content.csv', content)):
         if not df.empty and 'sample_id' not in df.columns:
             fail(f"{name} has no sample_id column")
@@ -377,6 +384,11 @@ def build(args):
             content = content[~content['sample_id'].isin(drop)]
 
     observed = set(abundance.loc[has_food(abundance), 'sample_id'].astype(str)) if not abundance.empty else set()
+    if not content.empty:
+        # quantify.R includes blank placeholders for samples without hits.
+        called = content.loc[content['compound_id'].notna(), 'sample_id']
+        if not called.isin(observed).all():
+            fail("food_content.csv has content without a matching food call in food_abundance.csv")
     totals = medi_totals(abundance)
 
     status = {}

@@ -202,6 +202,20 @@ class Failures(ModelCase):
                               '--food-abundance', os.path.join(self.tmp, 'gone.csv'), ok=False)
         self.assertIn('not found', proc.stderr)
 
+    def test_completed_requires_quantification_pair(self):
+        roster = self.roster([('synA', 'unaligned_reads'), ('synB', 'unaligned_reads')])
+        completed = self.write('c.txt', 'synA\nsynB\n')
+        for args in ([], ['--food-content', CONTENT], ['--food-abundance', ABUNDANCE]):
+            with self.subTest(args=args):
+                proc = self.run_model('--roster', roster, '--completed', completed, *args, ok=False)
+                self.assertIn('provide both', proc.stderr)
+
+    def test_content_without_food_call_fails(self):
+        path = self.write('content.csv', Path(CONTENT).read_text().replace('synA', 'synB'))
+        proc = self.mixed('--food-content', path, ok=False)
+        self.assertIn('without a matching food call', proc.stderr)
+        self.assertFalse(os.path.exists(self.out))
+
     def test_bad_medi_input_fails(self):
         roster = self.roster([('synA', 'kneaddata')])
         proc = self.run_model('--roster', roster, '--completed', self.write('c.txt', ''), ok=False)
@@ -295,7 +309,9 @@ class EdgeCohorts(ModelCase):
         ab.to_csv(ab_path, index=False)
         roster = self.roster([('007', 'unaligned_reads'), ('008', 'unaligned_reads')])
         self.run_model('--roster', roster, '--completed', self.write('c.txt', '007\n008\n'),
-                       '--food-abundance', ab_path)
+                       '--food-abundance', ab_path, '--food-content',
+                       self.write('content.csv', Path(CONTENT).read_text()
+                                  .replace('synA', '007').replace('synB', '008')))
         self.assertEqual(list(self.table('medi_food_reads.biom').ids()), ['007', '008'])
 
 

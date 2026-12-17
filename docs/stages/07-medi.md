@@ -151,8 +151,10 @@ bin/medi_model_tables.py \
   the samples that had input.
 - `--medi-dir` reads `food_abundance.csv`, `food_content.csv` and
   `bracken/{D,G,S}/`. The Bracken files show which samples finished. You can
-  use `--food-abundance`, `--food-content`, `--bracken-dir` or `--completed`
-  instead.
+  also supply both `--food-abundance` and `--food-content` together with
+  either `--bracken-dir` or `--completed`. Bracken completion alone does
+  not establish that a sample had no food hits. Nutrient or compound rows
+  require a food call for the same sample.
 - If MEDI output exists for a sample marked `none`, the script drops that
   output, leaves a zero column, and warns. This handles runs that classified
   cleaned reads in place of missing unaligned reads, such as the initial
