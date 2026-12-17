@@ -18,7 +18,8 @@ wrote them (RPK, relative abundance, ...); nothing is renormalised.
 Checks (exit 1 on failure): unique sample and feature IDs, finite and
 non-negative values, and every sample's column total equal in the table and
 in the BIOM (relative tolerance 1e-12). The summary JSON names files, counts,
-units and SHA256 checksums; it carries no sample IDs.
+units and SHA256 checksums; it carries no sample IDs. With --readme, a
+README.md for the deposit says who wrote it and lists the BIOMs (no sample IDs).
 """
 import argparse
 import hashlib
@@ -128,6 +129,23 @@ def write(table, path, generated_by):
         table.to_hdf5(fh, generated_by)
 
 
+def readme(path, summary, notes):
+    lines = ["# BIOM tables of one FORM run", "",
+             "Written by form-nextflow-pipeline (`bin/form_bioms.py`, `modules/bioms`).",
+             "One run covers one sequencing delivery: the samples of that delivery are",
+             "merged; tables of other deliveries are not joined here.", ""]
+    lines += [f"- {k}: {v}" for k, v in notes]
+    lines += [f"- samples: {summary['samples']} (same in every table: "
+              f"{str(summary['same_samples_in_every_table']).lower()})",
+              f"- biom-format: {summary['biom_format']}", "",
+              "| BIOM | From | Features | Units |", "| --- | --- | --- | --- |"]
+    lines += [f"| `{t['biom']}` | `{t['source']}` | {t['features']} | {t['units'] or ''} |"
+              for t in summary["tables"]]
+    lines += ["", "Checksums and counts: `biom_summary.json`."]
+    with open(path, "w") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("tables", nargs="+", help="NAME=KIND:PATH (KIND humann | metaphlan | tsv)")
@@ -138,6 +156,9 @@ def main():
                     help="remove this suffix from sample IDs (repeatable)")
     ap.add_argument("--units", action="append", default=[], help="NAME=units, recorded in the summary")
     ap.add_argument("--expect-samples", type=int, help="fail unless every table has this many samples")
+    ap.add_argument("--readme", help="also write a README.md for the deposit here")
+    ap.add_argument("--note", action="append", default=[],
+                    help="KEY=VALUE line for the README, such as the pipeline version (repeatable)")
     args = ap.parse_args()
 
     units = dict(u.split("=", 1) for u in args.units)
@@ -174,6 +195,8 @@ def main():
     with open(args.summary, "w") as fh:
         json.dump(summary, fh, indent=2)
         fh.write("\n")
+    if args.readme:
+        readme(args.readme, summary, [n.split("=", 1) for n in args.note])
     return 0
 
 

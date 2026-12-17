@@ -13,7 +13,8 @@ python3 bin/form_bioms.py \
     metaphlan=metaphlan:tests/bioms/merged_metaphlan_profiles.tsv \
     --stratified --strip-suffix _mpa_vOct22_CHOCOPhlAnSGB_202403 \
     --units kos=RPK --expect-samples 2 \
-    --out-dir "$tmp/bioms" --summary "$tmp/biom_summary.json" > /dev/null
+    --out-dir "$tmp/bioms" --summary "$tmp/biom_summary.json" \
+    --readme "$tmp/README.md" --note run=test > /dev/null
 
 python3 - "$tmp" <<'PY'
 import json, sys
@@ -35,6 +36,9 @@ assert [x["name"] for x in summary["tables"]] == ["kos", "kos_stratified", "meta
 assert summary["samples"] == 2 and summary["same_samples_in_every_table"]
 assert summary["tables"][0]["units"] == "RPK"
 assert "sA" not in json.dumps(summary)  # no sample IDs in the summary
+readme = open(f"{d}/README.md").read()
+assert "form-nextflow-pipeline" in readme and "- run: test" in readme and "`kos.biom`" in readme, readme
+assert "sA" not in readme  # no sample IDs in the README
 PY
 
 fail() { if python3 bin/form_bioms.py "$@" --out-dir "$tmp/bad" --summary "$tmp/bad.json" > /dev/null 2>&1; then
@@ -44,4 +48,4 @@ printf '# Gene Family\ta_Abundance-RPKs\tb\nK1\t1\n' > "$tmp/short.tsv"; fail x=
 printf '# Gene Family\ta_Abundance-RPKs\ta_Abundance-RELAB\nK1\t1\t1\n' > "$tmp/dup.tsv"; fail x=humann:"$tmp/dup.tsv"
 printf '# Gene Family\ta\nK1\t1\nK1\t2\n' > "$tmp/rep.tsv"; fail x=humann:"$tmp/rep.tsv"
 fail kos=humann:tests/bioms/merged_kos_humann_v4a.tsv --expect-samples 3
-echo "ok    form_bioms.py: 3 BIOMs, IDs, totals, summary; 5 bad inputs refused"
+echo "ok    form_bioms.py: 3 BIOMs, IDs, totals, summary, README; 5 bad inputs refused"
