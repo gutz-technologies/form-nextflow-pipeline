@@ -76,6 +76,25 @@ jobs:
       - name: MEDI stub run
         run: nextflow run tests/medi_stub.nf -stub-run -c tests/stub.config --outdir stub
 
+      - name: MEDI only on kept reads (--medi_reads, stub)
+        run: |
+          nextflow run . -stub-run -c tests/stub.config --medi_reads 'tests/medi_reads/*.fa' --outdir medi-only
+          test -e medi-only/medi/food_abundance.csv && test ! -e medi-only/medi/architeuthis
+          nextflow run . -stub-run -c tests/stub.config -name ci-GET-ENV --medi_reads 'tests/medi_reads/*.fa' --outdir get-env
+          test ! -e get-env/medi
+
+      - name: MEDI stages same-named files from different lanes together
+        run: |
+          mkdir -p lanes/first lanes/second
+          reads=(tests/medi_reads/*.fa)
+          cp "${reads[0]}" lanes/first/reads.fa
+          cp "${reads[1]}" lanes/second/reads.fa
+          printf '%s\t%s\t%s\n' "$(basename "${reads[0]}" .fa)" lanes/first/reads.fa lanes/second/reads.fa > lanes/list.txt
+          nextflow run . -stub-run -work-dir lanes/work -c tests/stub.config --medi_reads lanes/list.txt --outdir medi-lanes
+          cmp lanes/first/reads.fa lanes/work/*/*/lane01/reads.fa
+          cmp lanes/second/reads.fa lanes/work/*/*/lane02/reads.fa
+          test -e medi-lanes/medi/food_abundance.csv
+
       - name: KneadData checksum file
         run: tests/check_kneaddata_checksums.sh
 
