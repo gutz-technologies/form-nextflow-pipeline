@@ -1,0 +1,5 @@
+# READS_INITIAL	1000	2000
+# READS_UNMAPPED	100	300
+# Gene Family HUMAnN v4.0.0.alpha.2 Adjusted CPMs	sA	sB
+K00001	0.25	0.75
+K00001|unclassified	0.25	0.75

@@ -11,21 +11,29 @@ samples are merged, other deliveries are not joined.
 
 ## What it writes
 
-`<outdir>/bioms/`, from the merged tables the run already wrote:
+`<outdir>/bioms/` holds `README.md`, `biom_summary.json` and a `bioms/` folder with
+the BIOMs, the same layout as a `02_harmonized/<cohort>/bioms/<version>/` deposit.
+From the merged tables the run already wrote:
 
 | BIOM | From | Values |
 | --- | --- | --- |
 | `metaphlan.biom` | `merged_metaphlan_profiles.tsv` | Relative abundance (%), every clade row as MetaPhlAn wrote it |
-| `kos.biom`, `ecs.biom`, `pfams.biom`, `pathabundance.biom` | `merged_<feature>_<version>.tsv` | RPK, unstratified rows |
+| `kos.biom`, `ecs.biom`, `pfams.biom`, `pathabundance.biom` | `merged_<feature>_<version>.tsv` | Unstratified rows in the original units. HUMAnN 4 gene families report adjusted CPMs. The pathway header gives no unit, so the summary records `null` |
 | `<feature>_relab.biom` | `merged_<feature>_relab_<version>.tsv` | HUMAnN relative abundance, unstratified rows |
 | `<feature>_stratified.biom` | the same tables, `\|` rows | Only with `--bioms_stratified true` |
 | `biom_summary.json` | | Per BIOM: source file, SHA256 of source and BIOM, samples, features, non-zero count, units. No sample IDs |
 | `README.md` | | Who wrote the deposit (pipeline version and commit), sample count, one row per BIOM. No sample IDs |
 
+The converter stores HUMAnN's `# READS_INITIAL` and `# READS_UNMAPPED` as
+`reads_initial` and `reads_unmapped` sample metadata on both outputs. The summary preserves the header separately
+from the units. For `_relab` tables the name takes precedence over the CPM
+label retained by HUMAnN. An explicit `--units NAME=units` overrides inference.
+
 HUMAnN's `UNMAPPED`, `UNGROUPED` and `UNINTEGRATED` rows are kept. Nothing is
 renormalised. Sample IDs are the column names minus the tool's suffix
-(HUMAnN's `_Abundance-RPKs` / `-RELAB`, MetaPhlAn's `_<index>`); nothing else
-about them changes.
+without other changes. HUMAnN can append `_Abundance` alone or with
+`-RPKs`, `-RELAB` or `-CPM`. MetaPhlAn's `_<index>` comes from its
+`#mpa_v...` line.
 
 Gene families are left as TSV by default (`bioms_skip`), since a cohort-sized
 gene-family matrix is large; remove them from `bioms_skip` to convert them too.
@@ -55,10 +63,11 @@ This stage writes the delivery BIOMs. Joining deliveries and placing files in
 
 ## Checks
 
-The converter (`bin/form_bioms.py`) stops the run on: a repeated sample or
-feature ID, a row with the wrong number of values, a negative or non-finite
-value, a column total that changes between table and BIOM (relative tolerance
-1e-12), or with `--expect-samples`, a table with another sample count.
+The converter rejects empty or repeated IDs, duplicate read metadata,
+rows of the wrong width, and negative or non-finite values. It checks column
+totals against the saved BIOM with a relative tolerance of 1e-12 and no
+absolute tolerance. With `--expect-samples`, each input must have the
+specified number of samples.
 
 ## Parameters
 
