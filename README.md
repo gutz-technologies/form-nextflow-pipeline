@@ -266,20 +266,10 @@ The DNAnexus interface has two launch inputs: `readsdir` and
 `-profile dnanexus` yet. The repository does not contain that profile. See the
 [DNAnexus interface](docs/reference/dnanexus.md) for the deployment state.
 
-## Parameters and limits
+## Gut-brain modules
 
 | Param | Default | Description |
 |---|---|---|
-| `--run_medi` | `true` | Quantify foods with MEDI |
-| `--medi_input` | `humann` | Reads MEDI classifies: `humann` (HUMAnN 4 nucleotide-unaligned reads) or `kneaddata` (full cleaned reads, right after QC) |
-| `--medi_db` | *required* | Full MEDI Kraken2/Bracken DB, including `taxo.k2d`, `taxonomy/` and 150 bp Bracken distributions |
-| `--medi_food_matches` | *required* | MEDI food-to-taxon matches table, passed first to `quantify.R` |
-| `--medi_food_contents` | *required* | MEDI food contents table, passed second to `quantify.R` |
-| `--medi_container` | `colinbrislawn/medi:1.0.1` | Kraken2, Architeuthis, Bracken and MEDI tools (arm64; use `cdiener/medi:1.0.1` on x86) |
-| `--medi_biom_container` | `colinbrislawn/metaphlan:4.2.4` | Python BIOM converter dependencies |
-| `--medi_multiqc_container` | `ghcr.io/multiqc/multiqc:v1.22.3` | MultiQC |
-| `--medi_reads` | `null` | MEDI only: reads an earlier run kept (glob, or a `.txt` list of paths or `sample<TAB>path`); skips MGX. See [MEDI](docs/stages/07-medi.md) |
-| `--medi_publish_filtered_k2` | `false` | Also publish Architeuthis's per-read `.k2` (as large as the reads) |
 | `--run_gbm` | `false` | Gut-brain modules (omixer-rpm) from HUMAnN's merged KO table; needs a `kos` regroup and merged tables |
 | `--gbm_jar` | *required with GBM* | `omixer-rpm-1.2-all.jar` ([raeslab/omixer-rpm v1.2.0](https://github.com/raeslab/omixer-rpm/releases/tag/v1.2.0)); SHA256 checked in the task |
 | `--gbm_definitions` | *required with GBM* | `GBM.inputfile.txt` (raeslab/GBMs `21a2875d`, LF); SHA256 checked in the task |
@@ -299,6 +289,21 @@ nextflow run . -profile <site>,form_docker --outdir gbm_run \
   --gbm_kos results/humann/humann_v4a/merged/merged_kos_humann_v4a.tsv \
   --gbm_jar omixer-rpm-1.2-all.jar --gbm_definitions GBM.inputfile.txt
 ```
+
+## Parameters and limits
+
+| Param | Default | Description |
+|---|---|---|
+| `--run_medi` | `true` | Quantify foods with MEDI |
+| `--medi_input` | `humann` | Reads MEDI classifies: `humann` (HUMAnN 4 nucleotide-unaligned reads) or `kneaddata` (full cleaned reads, right after QC) |
+| `--medi_db` | *required* | Full MEDI Kraken2/Bracken DB, including `taxo.k2d`, `taxonomy/` and 150 bp Bracken distributions |
+| `--medi_food_matches` | *required* | MEDI food-to-taxon matches table, passed first to `quantify.R` |
+| `--medi_food_contents` | *required* | MEDI food contents table, passed second to `quantify.R` |
+| `--medi_container` | `colinbrislawn/medi:1.0.1` | Kraken2, Architeuthis, Bracken and MEDI tools (arm64; use `cdiener/medi:1.0.1` on x86) |
+| `--medi_biom_container` | `colinbrislawn/metaphlan:4.2.4` | Python BIOM converter dependencies |
+| `--medi_multiqc_container` | `ghcr.io/multiqc/multiqc:v1.22.3` | MultiQC |
+| `--medi_reads` | `null` | MEDI only: reads an earlier run kept (glob, or a `.txt` list of paths or `sample<TAB>path`); skips MGX. See [MEDI](docs/stages/07-medi.md) |
+| `--medi_publish_filtered_k2` | `false` | Also publish Architeuthis's per-read `.k2` (as large as the reads) |
 
 FORM changes the generic bioBakery defaults to `--workflow mgx`,
 `--humann_version humann_v4a`, and MetaPhlAn index
