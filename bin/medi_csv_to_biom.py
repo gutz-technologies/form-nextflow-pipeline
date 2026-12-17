@@ -71,8 +71,17 @@ def filter_compound_duplicates(df):
     return pd.DataFrame(filtered_rows).reset_index(drop=True)
 
 
-def create_food_abundance_biom(df):
-    """Convert food_abundance.csv DataFrame to BIOM format."""
+def create_food_abundance_biom(df, value_column='relative_abundance',
+                               table_id='MEDI Food Abundance'):
+    """Convert food_abundance.csv DataFrame to BIOM format.
+
+    value_column picks the per-food value: MEDI's relative_abundance (the
+    default, medi_food_abundance.biom) or its Bracken-estimated `reads`
+    (medi_food_reads.biom). Row filtering and food IDs are the same for both,
+    so the two tables share observations and cells.
+    """
+    if value_column not in df.columns:
+        raise ValueError(f"food_abundance.csv has no '{value_column}' column")
     # Filter duplicates first
     print(f"Original rows: {len(df)}")
     df = filter_duplicates(df)
@@ -122,7 +131,7 @@ def create_food_abundance_biom(df):
             food_id_str = str(food_id_int)
             obs_idx = obs_id_to_idx[food_id_str]
             sample_idx = sample_id_to_idx[row['sample_id']]
-            data_matrix[obs_idx, sample_idx] = row['relative_abundance']
+            data_matrix[obs_idx, sample_idx] = row[value_column]
         except (ValueError, TypeError, KeyError) as e:
             print(f"Warning: Skipping row with invalid food_id '{row['food_id']}': {e}")
             continue
@@ -180,7 +189,7 @@ def create_food_abundance_biom(df):
         sample_ids=sample_ids,
         observation_metadata=observation_metadata,
         sample_metadata=sample_metadata,
-        table_id='MEDI Food Abundance',
+        table_id=table_id,
         type='OTU table'
     )
 

@@ -1,0 +1,5 @@
+Sample	raw pair1	raw pair2	trimmed pair1	trimmed pair2	trimmed orphan1	trimmed orphan2	decontaminated hg39T2T pair1	decontaminated hg39T2T pair2	final pair1	final pair2	final orphan1	final orphan2	raw single	trimmed single	decontaminated hg39T2T single	final single
+synA_kneaddata	1000	1000	900	900	40	30	800	800	780	780	20	10	NA	NA	NA	NA
+synB_kneaddata	500	500	450	450	0	0	400	400	380	380	0	0	NA	NA	NA	NA
+synC_kneaddata	300	300	250	250	NA	5	200	200	190	190	3	2	NA	NA	NA	NA
+synD_kneaddata	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	NA	800	700	660	650

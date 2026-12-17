@@ -1,0 +1,7 @@
+sample_id,name,taxonomy_id,kraken_assigned_reads,new_est_reads,lineage,taxid_lineage
+S_synA,Oryza sativa,4530,40,50,d__Eukaryota;k__Viridiplantae;p__Streptophyta;c__Magnoliopsida;o__Poales;f__Poaceae;g__Oryza;s__Oryza sativa;,2759;33090;35493;3398;38820;4479;4527;4530
+S_synA,Bos taurus,9913,20,25,d__Eukaryota;k__Metazoa;p__Chordata;c__Mammalia;o__Artiodactyla;f__Bovidae;g__Bos;s__Bos taurus;,2759;33208;7711;40674;91561;9895;9903;9913
+S_synA,Escherichia coli,562,100,120,d__Bacteria;k__Pseudomonadati;p__Pseudomonadota;c__Gammaproteobacteria;o__Enterobacterales;f__Enterobacteriaceae;g__Escherichia;s__Escherichia coli;,2;3379134;1224;1236;91347;543;561;562
+S_synA,Homo sapiens,9606,4,5,d__Eukaryota;k__Metazoa;p__Chordata;c__Mammalia;o__Primates;f__Hominidae;g__Homo;s__Homo sapiens;,2759;33208;7711;40674;9443;9604;9605;9606
+S_synB,Escherichia coli,562,70,80,d__Bacteria;k__Pseudomonadati;p__Pseudomonadota;c__Gammaproteobacteria;o__Enterobacterales;f__Enterobacteriaceae;g__Escherichia;s__Escherichia coli;,2;3379134;1224;1236;91347;543;561;562
+S_synB,Homo sapiens,9606,9,10,d__Eukaryota;k__Metazoa;p__Chordata;c__Mammalia;o__Primates;f__Hominidae;g__Homo;s__Homo sapiens;,2759;33208;7711;40674;9443;9604;9605;9606
