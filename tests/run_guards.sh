@@ -25,7 +25,8 @@ expect() {
 }
 
 expect "FORM runs the mgx workflow only"          "${base[@]}" --workflow mtx
-expect "--readsdir is required"                   --outdir out --medi_db /d --medi_food_matches /d --medi_food_contents /d
+expect "--readsdir or --samplesheet is required"                   --outdir out --medi_db /d --medi_food_matches /d --medi_food_contents /d
+expect "give --readsdir or --samplesheet, not both" "${base[@]}" --samplesheet "$root/README.md"
 expect "--check_inputs_only true needs"           "${base[@]}" --check_inputs_only true --check_inputs false
 expect "medi_input must be humann or kneaddata"   "${base[@]}" --medi_input bogus
 expect "medi_input kneaddata requires run_qc"     "${base[@]}" --medi_input kneaddata --run_qc false
@@ -35,10 +36,13 @@ expect "run_medi requires: --medi_db"             --readsdir "$root/biobakery/te
 expect "run_gbm requires: --gbm_jar"              "${base[@]}" --run_gbm true
 expect "run_gbm needs HUMAnN's 'kos' regroup"     "${base[@]}" "${gbm[@]}"
 expect "run_gbm needs HUMAnN's merged tables"     "${base[@]}" "${gbm[@]}" --run_humann_merge false
+expect "--gbm_kos and --medi_reads"               --outdir out --gbm_kos /d --medi_reads /d
 expect "--gbm_kos requires: --gbm_jar"            --outdir out --gbm_kos /d
 expect "remove --remove-temp-output"              "${base[@]}" --humann_options=--remove-temp-output
 expect "drop the nucleotide-search bypass"        "${base[@]}" --humann_bypass_nucleotide_search true
 expect "drop the nucleotide-search bypass"        "${base[@]}" --humann_options=--bypass-nucleotide-search
+expect "--medi_reads requires: --medi_db"        --outdir out --medi_reads "$root/tests/medi_reads/*.fa"
+expect "--medi_reads matched no files"           --outdir out --medi_reads "$work/none/*.fa" --medi_db /d --medi_food_matches /d --medi_food_contents /d
 
 fake_host="$work/not_t2t"; mkdir -p "$fake_host"
 expect "host_genome must be the hg39T2T Bowtie2 index" "${base[@]}" --host_genome "$fake_host"

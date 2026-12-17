@@ -5,9 +5,10 @@ include { MGX  } from './form_mgx.nf'
 include { MEDI } from '../subworkflows/medi.nf'
 include { KNEADDATA_CHECKSUMS } from '../modules/kneaddata/checksums.nf'
 include { gbm_omixer_rpm } from '../modules/gbm/omixer_rpm/main.nf'
+include { form_bioms } from '../modules/bioms/main.nf'
 
 // bioBakery MGX, then MEDI on the reads MGX hands back. form_mgx.nf is
-// bioBakery's mgx.nf plus two emits; see tests/check_form_mgx.sh.
+// bioBakery's mgx.nf plus FORM's extra emits; see tests/check_form_mgx.sh.
 workflow FORM {
 
     main:
@@ -39,6 +40,24 @@ workflow FORM {
         checksums = KNEADDATA_CHECKSUMS.out.checksums
     }
 
+    // ── One BIOM per merged table ─────────────────────────────────────────
+    // A run is one sequencing delivery, so this is one BIOM per output for the
+    // delivery. Waits for every merged table (collect), then converts them all.
+    bioms = Channel.empty()
+    if (params.run_bioms && !params.check_inputs_only) {
+        def skip = (params.bioms_skip ?: '').toString().tokenize(',')*.trim()
+        def version = params.humann_version
+        tables = MGX.out.metaphlan_merged.map { db, f -> f }
+            .mix(MGX.out.humann_merged.map { db, f -> f })
+            .filter { f ->
+                def m = f.name =~ /^merged_(.+)_${version}\.tsv$/
+                !(m && m[0][1] in skip)
+            }
+            .collect()
+        form_bioms(tables)
+        bioms = form_bioms.out.bioms
+    }
+
     // ── Food DNA quantification (MEDI) ────────────────────────────────────
     if (params.run_medi && !params.check_inputs_only) {
         // humann: HUMAnN's nucleotide-unaligned reads (a small FASTA, but MEDI
@@ -51,7 +70,7 @@ workflow FORM {
 
     // ── Gut-brain modules (GBM) from HUMAnN's merged KO table ──────────────
     if (params.run_gbm && params.run_functional_profiling && !params.check_inputs_only) {
-        kos = MGX.out.merged_humann
+        kos = MGX.out.humann_raw
             .filter { db, label, f -> label == 'kos' }
             .map { db, label, f -> tuple(db, f) }
         // Staging fails the task if either file is missing; -preview stays file-free.
@@ -61,6 +80,7 @@ workflow FORM {
     emit:
     read_count_table = MGX.out.read_counts
     checksums
+    bioms
 }
 
 // True when version `got` is older than `min`. Compares the leading numeric

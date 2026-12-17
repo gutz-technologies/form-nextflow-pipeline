@@ -17,6 +17,7 @@ for each component.
 | 6 | [StrainPhlAn](stages/06-strainphlan.md) | Cohort strain phylogenies | Present in the pinned bioBakery submodule (optional branch); DNAnexus validation pending |
 | 7 | [MEDI](stages/07-medi.md) | Food DNA and nutrient estimates | FORM modules present; DNAnexus validation pending |
 | 8 | [omixer-rpm](stages/08-omixer-rpm.md) | Gut-Brain Module abundance and coverage | FORM module (`--run_gbm`, `--gbm_kos`) |
+| 9 | [BIOM tables](stages/09-bioms.md) | One BIOM per merged MetaPhlAn and HUMAnN table of a run (one delivery) | FORM module; DNAnexus validation pending |
 
 The order above is the documentation order. The workflow can run independent
 branches concurrently:

@@ -24,7 +24,9 @@ workflow MGX {
     unaligned_reads_ch = Channel.empty()
     cleaned            = Channel.empty()
     read_counts_ch     = Channel.empty()
-    merged_humann_ch   = Channel.empty()
+    metaphlan_merged_ch = Channel.empty()
+    humann_merged_ch    = Channel.empty()
+    humann_raw_ch       = Channel.empty()
 
     // ── Build input channel ────────────────────────────────────────────────
     // Discovery and samplesheet modes emit the same canonical read channel.
@@ -65,6 +67,7 @@ workflow MGX {
         // ── Taxonomic profiling (MetaPhlAn) ───────────────────────────────────
         if (!params.stop_after_qc && params.run_taxonomic_profiling) {
             TAXONOMIC_PROFILING(cleaned, '')
+            metaphlan_merged_ch = TAXONOMIC_PROFILING.out.merged
         }
 
         // Functional, viral and strain profiling all consume MetaPhlAn output, so
@@ -85,7 +88,8 @@ workflow MGX {
         if (!params.stop_after_qc && params.run_functional_profiling) {
             FUNCTIONAL_PROFILING(cleaned, TAXONOMIC_PROFILING.out.profile, '')
             unaligned_reads_ch = FUNCTIONAL_PROFILING.out.unaligned_reads
-            merged_humann_ch   = FUNCTIONAL_PROFILING.out.merged
+            humann_merged_ch = FUNCTIONAL_PROFILING.out.merged_tables
+            humann_raw_ch = FUNCTIONAL_PROFILING.out.merged
         }
 
         // ── Viral profiling (BAQLaVa) ──────────────────────────────────────────
@@ -121,9 +125,12 @@ workflow MGX {
     }
 
     emit:
-    // cleaned, read_counts and merged_humann are FORM's additions; each is empty when its step does not run.
+    // cleaned and read_counts are FORM's additions; each is empty when its step does not run.
     cleaned         = cleaned            // [meta, reads] after QC, or merged raw pairs with --run_qc false
     read_counts     = read_counts_ch     // KneadData read-count table
     unaligned_reads = unaligned_reads_ch // [database context, sample, nucleotide-unaligned FASTA]
-    merged_humann   = merged_humann_ch   // [database context, label, merged RPK table], e.g. label kos
+    // FORM: merged tables for one BIOM per table (empty when the step does not run)
+    metaphlan_merged = metaphlan_merged_ch // [database context, merged_metaphlan_profiles.tsv]
+    humann_merged    = humann_merged_ch    // [database context, merged_<feature>_<version>.tsv], one per table
+    humann_raw       = humann_raw_ch // [database context, label, raw RPK table] for GBM
 }

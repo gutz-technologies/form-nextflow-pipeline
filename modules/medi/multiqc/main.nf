@@ -14,7 +14,9 @@ process multiqc {
     val subdir
 
     output:
-    path("multiqc_report.html")
+    // Optional: MultiQC 1.35 (the FORM MEDI image) recognises none of the
+    // filtered Kraken2 reports and writes no report; that must not fail the run.
+    path("multiqc_report.html"), optional: true
 
     script:
     """
