@@ -1,0 +1,4 @@
+food_id,wikipedia_id,food_group,food_subgroup,ncbi_taxonomy_id,matched_taxid,kingdom,phylum,class,order,family,genus,species,taxon,taxrank,kraken_raw_reads,reads,sample_id,lineage,taxid_lineage,relative_abundance,total_reads,total_raw_reads,bacteria_reads,human_reads
+101,Rice,Cereals,Cereals,4530,4530,Viridiplantae,Streptophyta,Magnoliopsida,Poales,Poaceae,Oryza,Oryza sativa,Oryza sativa,species,40,50,synA,d__Eukaryota;k__Viridiplantae;p__Streptophyta;c__Magnoliopsida;o__Poales;f__Poaceae;g__Oryza;s__Oryza sativa;,2759;33090;35493;3398;38820;4479;4527;4530,0.208333333333333,240,194,160,5
+205,Beef,Meat,Bovines,9913,9913,Metazoa,Chordata,Mammalia,Artiodactyla,Bovidae,Bos,Bos taurus,Bos taurus,species,20,25,synA,d__Eukaryota;k__Metazoa;p__Chordata;c__Mammalia;o__Artiodactyla;f__Bovidae;g__Bos;s__Bos taurus;,2759;33208;7711;40674;91561;9895;9903;9913,0.104166666666667,240,194,160,5
+,,,,,,,,,,,,,,species,0,0,synB,,,0,110,94,100,10

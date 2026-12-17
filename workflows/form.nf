@@ -2,7 +2,7 @@
 nextflow.enable.dsl=2
 
 include { MGX  } from './form_mgx.nf'
-include { MEDI } from '../subworkflows/medi.nf'
+include { MEDI; MEDI_EXPECTED } from '../subworkflows/medi.nf'
 include { KNEADDATA_CHECKSUMS } from '../modules/kneaddata/checksums.nf'
 include { gbm_omixer_rpm } from '../modules/gbm/omixer_rpm/main.nf'
 include { form_bioms } from '../modules/bioms/main.nf'
@@ -62,10 +62,13 @@ workflow FORM {
     if (params.run_medi && !params.check_inputs_only) {
         // humann: HUMAnN's nucleotide-unaligned reads (a small FASTA, but MEDI
         // waits for HUMAnN). kneaddata: the full cleaned reads, straight after QC.
+        // Every sample that reached profiling is expected; one HUMAnN wrote no
+        // unaligned FASTA for goes to MEDI as [sample, []] (no input), never
+        // with its cleaned reads instead.
         medi_reads = params.medi_input == 'kneaddata'
-            ? MGX.out.cleaned.map { meta, r -> tuple(meta.id, r) }
-            : MGX.out.unaligned_reads.map { db, sample, fa -> tuple(sample, fa) }
-        MEDI(medi_reads, '')
+            ? MGX.out.cleaned.map { meta, r -> tuple(meta.id.toString(), r) }
+            : MEDI_EXPECTED(MGX.out.cleaned, MGX.out.unaligned_reads)
+        MEDI(medi_reads, MGX.out.read_counts, '')
     }
 
     // ── Gut-brain modules (GBM) from HUMAnN's merged KO table ──────────────

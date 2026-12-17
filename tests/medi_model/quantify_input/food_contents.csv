@@ -1,0 +1,6 @@
+matched_taxid,compound_id,source_type,unit,standard_content,name,mono_mass,compound_kingdom,compound_superclass,comound_class,compound_subclass,CAS
+4530,1,Nutrient,mg/100g,7000,Proteins,,,,,,
+4530,1,Nutrient,g/100g,7,Proteins,,,,,,
+9913,1,Nutrient,mg/100g,26000,Proteins,,,,,,
+4530,9001,Compound,mg/100g,2.5,Synthetic compound A,180.06,Organic compounds,Lipids,Fatty acyls,Fatty acids,000-00-1
+9913,9002,Compound,mg/100g,1.5,Synthetic compound B,90.03,Organic compounds,Organic acids,Carboxylic acids,Amino acids,000-00-2

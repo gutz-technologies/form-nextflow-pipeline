@@ -1,0 +1,3 @@
+sample_id,name,taxonomy_id,kraken_assigned_reads,new_est_reads,lineage,taxid_lineage
+G_synA,Bifidobacterium,1678,30,40,d__Bacteria;k__Bacillati;p__Actinomycetota;c__Actinomycetes;o__Bifidobacteriales;f__Bifidobacteriaceae;g__Bifidobacterium;,2;1783272;201174;1760;85004;31953;1678
+G_synB,Bifidobacterium,1678,15,20,d__Bacteria;k__Bacillati;p__Actinomycetota;c__Actinomycetes;o__Bifidobacteriales;f__Bifidobacteriaceae;g__Bifidobacterium;,2;1783272;201174;1760;85004;31953;1678

@@ -304,6 +304,8 @@ nextflow run . -profile <site>,form_docker --outdir gbm_run \
 | `--medi_multiqc_container` | `ghcr.io/multiqc/multiqc:v1.22.3` | MultiQC |
 | `--medi_reads` | `null` | MEDI only: reads an earlier run kept (glob, or a `.txt` list of paths or `sample<TAB>path`); skips MGX. See [MEDI](docs/stages/07-medi.md) |
 | `--medi_publish_filtered_k2` | `false` | Also publish Architeuthis's per-read `.k2` (as large as the reads) |
+| `--medi_roster` | `null` | MEDI only: every expected sample, one per line. A listed sample with no reads is reported as `no_input` |
+| `--medi_kneaddata_counts` | `null` | MEDI only: a `kneaddata_read_count_table.tsv` whose counts are added to the MEDI BIOM sample metadata |
 
 FORM changes the generic bioBakery defaults to `--workflow mgx`,
 `--humann_version humann_v4a`, and MetaPhlAn index
@@ -319,8 +321,10 @@ profiling if any of this is misconfigured.
 
 Outputs under `<outdir>/medi/`: per-sample Kraken2 reports and filtered
 mappings, D/G/S Bracken counts, merged taxonomy and lineage counts,
-`food_abundance.csv`, `food_content.csv`, three BIOM tables under `biom/`, and
-`multiqc_report.html`.
+`food_abundance.csv`, `food_content.csv`, four BIOM tables and a per-sample
+status table under `biom/`, and `multiqc_report.html`. Each BIOM table has
+one column for every expected sample, including samples that have no
+unaligned reads. See [MEDI modeling tables](docs/stages/07-medi.md#modeling-tables).
 
 The full Kraken2 database needs about **415 GB RAM**; raise `--max_memory`
 above bioBakery's 128 GB default on a node that has it. The two kinds of MEDI

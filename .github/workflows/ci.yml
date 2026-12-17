@@ -100,6 +100,14 @@ jobs:
           cmp lanes/second/reads.fa lanes/work/*/*/lane02/reads.fa
           test -e medi-lanes/medi/food_abundance.csv
 
+      - name: MEDI modeling tables (statuses, zero columns, denominators)
+        run: |
+          python3 -m pip install --quiet pandas numpy biom-format h5py
+          python3 -m unittest -v tests/test_medi_model_tables.py
+
+      - name: MEDI only with an expected-sample roster (--medi_roster)
+        run: tests/check_medi_roster.sh
+
       - name: KneadData checksum file
         run: tests/check_kneaddata_checksums.sh
 

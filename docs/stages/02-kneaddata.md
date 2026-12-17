@@ -3,7 +3,8 @@
 KneadData trims reads, filters tandem repeats, and removes host-aligned reads.
 FORM's program-selected host reference is **hg39T2T**, the Huttenhower Lab
 Bowtie2 **v0.2** bundle from assembly **GCA_009914755.4 / T2T-CHM13v2.0**.
-Cleaned reads feed microbial/viral profiling and can optionally feed MEDI.
+Cleaned reads feed microbial and viral profiling. For MEDI modeling, use
+HUMAnN 4's nucleotide-unaligned reads.
 
 **State:** profiling is imported through bioBakery. The software and defaults
 below were inspected in the existing candidate DNAnexus image and neighboring
@@ -21,6 +22,30 @@ run the command yourself or enable visualization reports.
 If you include the named `FORM` workflow in another Nextflow pipeline, consume
 `FORM.out.read_count_table`. This channel emits the same TSV for downstream
 processes. It is empty with `--run_qc false` or `--check_inputs_only true`.
+
+### Read denominators for modeling
+
+Count individual reads. A retained pair contributes two reads and a surviving
+orphan contributes one. Use the following names when deriving sample metadata
+from the table for [MEDI](07-medi.md) and other downstream analyses.
+
+| Derived field | Paired-end columns to sum | Measurement point |
+| --- | --- | --- |
+| `kneaddata_raw_reads` | `raw pair1` + `raw pair2` | Input to KneadData |
+| `kneaddata_qc_reads` | `trimmed pair1` + `trimmed pair2` + any reported `trimmed orphan1` and `trimmed orphan2` | After trimming, before tandem-repeat filtering and host removal |
+| `kneaddata_final_reads` | `final pair1` + `final pair2` + any reported `final orphan1` and `final orphan2` | Cleaned output after filtering and host removal |
+
+For single-end data, use the corresponding `raw single`, `trimmed single`
+and `final single` counts. Match columns by name and join by library within
+delivery. Require a unique match. Count each stage once, even when several
+reference databases appear in the table.
+
+Use a missing value for an unavailable stage, a missing mate count or an
+explicit `NA`. A measured zero stays zero. Leave fractions undefined when
+the denominator is missing or zero. A library with no MEDI input can still
+have nonzero KneadData counts. Keep these counts separate from MEDI's
+`total_reads`, `total_raw_reads`, `bacteria_reads` and `human_reads`.
+Preserve MEDI's original relative abundance when adding the denominators.
 
 ## Check the published FASTQ files
 

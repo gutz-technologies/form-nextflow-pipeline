@@ -28,6 +28,8 @@ workflow {
     // ── MEDI only, on reads an earlier run kept ───────────────────────────
     // --medi_reads: a glob of FASTA/FASTQ files, or a .txt list with one
     // path per line, or `sample<TAB>path[<TAB>path...]`. Skips MGX entirely.
+    // --medi_roster (optional) lists every expected sample, so a sample with
+    // no retained unaligned reads is still reported (medi_status no_input).
     if (params.medi_reads) {
         // DNAnexus runs Nextflow twice: first as `<job>-GET-ENV`, only to read
         // the config. With the dnanexus executor that pass stops early; with the
@@ -40,9 +42,18 @@ workflow {
         def missing = ['medi_db', 'medi_food_matches', 'medi_food_contents'].findAll { !params[it] }
         if (missing)
             error "ERROR: --medi_reads requires: " + missing.collect { "--${it}" }.join(', ')
-        MEDI(mediReads(params.medi_reads.toString()), '')
+        def counts = params.medi_kneaddata_counts
+            ? Channel.fromPath(params.medi_kneaddata_counts.toString(), checkIfExists: true)
+            : Channel.empty()
+        MEDI(mediReads(params.medi_reads.toString(), params.medi_roster?.toString()), counts, '')
         return
     }
+
+    // A full run takes its roster and KneadData counts from its own stages.
+    def mediOnly = ['medi_roster', 'medi_kneaddata_counts'].findAll { params[it] }
+    if (mediOnly)
+        error "ERROR: " + mediOnly.collect { "--${it}" }.join(', ') + " applies only with --medi_reads; " +
+              "a full run takes the samples and KneadData counts from its own stages."
 
     // ── bioBakery's checks for an MGX run ─────────────────────────────────
     // bioBakery keeps these inline in its own main.nf, which cannot be
@@ -131,8 +142,10 @@ def checkGbmInputs(String mode) {
 
 // [sample, reads] for --medi_reads. The sample is the file name without
 // HUMAnN's `_bowtie2_unaligned` suffix and the read extension, unless a list
-// line names it. Duplicate sample names stop the run.
-def mediReads(String spec) {
+// line names it. Duplicate sample names stop the run. With a roster, each
+// roster sample without reads is added as [sample, []] (no input), and reads
+// for a sample the roster does not list stop the run.
+def mediReads(String spec, String rosterPath = null) {
     def strip = { String n -> n.replaceAll(/\.(fa|fasta|fna|fq|fastq)(\.gz)?$/, '').replaceAll(/_bowtie2_unaligned$/, '') }
     def pairs
     if (spec.endsWith('.txt')) {
@@ -150,12 +163,32 @@ def mediReads(String spec) {
         def found = file(spec)
         pairs = (found instanceof List ? found : [found]).findAll { it.exists() }.collect { f -> tuple(strip(f.name), f) }
     }
-    if (!pairs)
+    // With a roster, no files at all is a valid (all no-input) cohort.
+    if (!pairs && !rosterPath)
         error "ERROR: --medi_reads matched no files: ${spec}"
+    if (!pairs)
+        log.warn "MEDI only: --medi_reads matched no files (${spec}); every --medi_roster sample is no_input"
     def dup = pairs.countBy { it[0] }.findAll { k, v -> v > 1 }.keySet()
     if (dup)
         error "ERROR: --medi_reads has ${dup.size()} duplicate sample name(s); name them in a list file (sample<TAB>path)."
-    log.info "MEDI only: ${pairs.size()} read file(s); DB ${params.medi_db}"
+    if (rosterPath) {
+        def roster = file(rosterPath, checkIfExists: true).readLines()*.trim()
+            .findAll { it && !it.startsWith('#') }.collect { it.split('\t')[0].trim() }
+            .findAll { it != 'sample_id' }
+        if (!roster)
+            error "ERROR: --medi_roster lists no samples: ${rosterPath}"
+        def rdup = roster.countBy { it }.findAll { k, v -> v > 1 }.keySet()
+        if (rdup)
+            error "ERROR: --medi_roster lists ${rdup.size()} sample(s) more than once."
+        def extra = pairs.collect { it[0] }.findAll { !(it in roster) }
+        if (extra)
+            error "ERROR: --medi_reads has ${extra.size()} sample(s) not in --medi_roster: ${extra.take(10).join(', ')}"
+        def have = pairs.collect { it[0] } as Set
+        def none = roster.findAll { !(it in have) }
+        log.info "MEDI only: roster of ${roster.size()} sample(s), ${pairs.size()} with reads, ${none.size()} without"
+        pairs += none.collect { tuple(it, []) }
+    }
+    log.info "MEDI only: ${pairs.count { !(it[1] instanceof List && it[1].isEmpty()) }} sample(s) with reads; DB ${params.medi_db}"
     return Channel.fromList(pairs)
 }
 

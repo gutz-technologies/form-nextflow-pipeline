@@ -18,21 +18,27 @@ process count_taxa {
 
     script:
     """
-    # fixk2report is level-independent, so fix the report once and reuse it.
-    # A sample with nothing classified yields a 0-byte kraken report, which
-    # fixk2report (fread) errors on — fall back to an empty fixed report so the
-    # bracken empty-guard below emits empty .b2s instead of failing the job.
-    fixk2report.R ${report} fixed_report.txt || : > fixed_report.txt
+    # An empty Kraken report is valid. Other failures must fail the task.
+    if [[ -s "${report}" ]]; then
+        fixk2report.R "${report}" fixed_report.txt
+        test -s fixed_report.txt
+    fi
     for lev in D G S; do
         mkdir -p \$lev
-        # bracken exits 1 when a level has no classified reads. Emit a 0-byte
-        # .b2 instead so one empty level can't fail the whole sample, and every
-        # sample yields a uniform D/G/S set. Empties are filtered out before the
-        # per-level merge in MEDI.
-        bracken -d ${params.medi_db} -i fixed_report.txt \
-            -l \$lev -o \$lev/\${lev}_${sample}.b2 -r 150 \
-            -t 10 -w \$lev/${sample}_bracken.tsv \
-            || : > \$lev/\${lev}_${sample}.b2
+        output=\$lev/\${lev}_${sample}.b2
+        if [[ ! -s "${report}" ]]; then
+            : > "\$output"
+            continue
+        fi
+        bracken -d ${params.medi_db} -i fixed_report.txt \\
+            -l \$lev -o "\$output" -r 150 \\
+            -t 10 -w \$lev/${sample}_bracken.tsv
+        # Bracken 2.6 can return success without a file on a missing DB.
+        # A header alone means no taxa passed the threshold.
+        test -f "\$output"
+        if [[ \$(wc -l < "\$output") -le 1 ]]; then
+            : > "\$output"
+        fi
     done
     """
 
