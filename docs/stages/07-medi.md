@@ -135,7 +135,9 @@ as is a `sample_id` header. Only the first tab-separated column is read.
 
 To build the modeling tables from a published `medi/` directory without
 re-running profiling, run the script locally. It needs Python with pandas,
-NumPy and biom-format. You can also run it in the MEDI image.
+NumPy and biom-format. The TRE profile’s `form-medi:1.0.1-c1166dc-amd64`
+image includes these dependencies. The base `colinbrislawn/medi:1.0.1`
+image lacks biom-format.
 
 ```bash
 bin/medi_model_tables.py \
