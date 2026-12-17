@@ -10,10 +10,15 @@ Each table argument is NAME=KIND:PATH:
   tsv        a plain matrix: header row of sample IDs, then feature<TAB>values
              (for example GBM module abundance).
 
+HUMAnN 4 writes "# READS_INITIAL" and "# READS_UNMAPPED" rows above its
+"# Gene Family ..." header; they become BIOM sample metadata (reads_initial,
+reads_unmapped). A HUMAnN table's units are taken from its header (HUMAnN 4:
+"Adjusted CPMs") unless --units names them.
+
 Sample IDs are the column names with the tool's suffix removed: HUMAnN's
 _Abundance[-RPKs|-RELAB|-CPM] and any --strip-suffix (MetaPhlAn adds
 _<index>). IDs are never otherwise changed. Values are written as the tool
-wrote them (RPK, relative abundance, ...); nothing is renormalised.
+wrote them (CPM, relative abundance, ...); nothing is renormalised.
 
 Checks (exit 1 on failure): unique sample and feature IDs, finite and
 non-negative values, and every sample's column total equal in the table and
@@ -71,27 +76,40 @@ class Part:
         self.cols.extend(nz.tolist())
         self.vals.extend(v[nz].tolist())  # compact arrays: large merged tables fit in memory
 
-    def table(self, samples):
+    def table(self, samples, sample_metadata=None):
         m = sparse.coo_matrix((np.frombuffer(self.vals), (np.frombuffer(self.rows, dtype=np.int64), np.frombuffer(self.cols, dtype=np.int64))),
                               shape=(len(self.features), self.ncols)).tocsr()
-        t = biom.Table(m, observation_ids=self.features, sample_ids=samples)
+        t = biom.Table(m, observation_ids=self.features, sample_ids=samples,
+                       sample_metadata=sample_metadata)
         got = np.asarray(t.sum(axis="sample")).ravel()
         if not np.allclose(got, self.totals, rtol=RTOL, atol=1e-9):
             raise SystemExit(f"{self.name}: column totals changed in the BIOM")
         return t
 
 
+READS_ROW = re.compile(r"^# (READS_[A-Z_]+)\t")
+
+
 def stream(path, kind, name, stratified):
-    """(column names, [Part]) for one merged matrix; comment lines skipped."""
-    header, parts = None, None
+    """(column names, [Part], header label, {metadata row: values}) for one merged matrix.
+
+    Before the header, a comment line without a tab (MetaPhlAn's '#mpa_v...') is
+    skipped, and a HUMAnN '# READS_*' row is kept as per-sample metadata.
+    """
+    header, parts, label, meta = None, None, None, {}
     with open(path) as fh:
         for n, line in enumerate(fh, 1):
             line = line.rstrip("\n")
             if not line:
                 continue
             if header is None:
-                if kind == "metaphlan" and line.startswith("#") and "\t" not in line:
+                if line.startswith("#") and "\t" not in line:
                     continue  # '#mpa_vOct22_...' database line
+                m = READS_ROW.match(line) if kind == "humann" else None
+                if m:
+                    meta[m.group(1).lower()] = line.split("\t")[1:]
+                    continue
+                label = line.split("\t")[0].lstrip("#").strip()
                 header = line.split("\t")[1:]
                 parts = [Part(name, len(header))]
                 if kind == "humann" and stratified:
@@ -108,7 +126,15 @@ def stream(path, kind, name, stratified):
             parts[0].add(cols[0], cols[1:])
     if header is None:
         raise SystemExit(f"{os.path.basename(path)}: no header line")
-    return header, parts
+    for key, values in meta.items():
+        if len(values) != len(header):
+            raise SystemExit(f"{os.path.basename(path)}: {key} row has {len(values)} values, "
+                             f"expected {len(header)}")
+        try:
+            meta[key] = [float(v) for v in values]
+        except ValueError:
+            raise SystemExit(f"{os.path.basename(path)}: {key} row is not numeric") from None
+    return header, parts, label, meta
 
 
 def clean_ids(columns, kind, strip):
@@ -171,10 +197,15 @@ def main():
         kind, path = rest.split(":", 1)
         if kind not in ("humann", "metaphlan", "tsv"):
             raise SystemExit(f"unknown kind {kind!r}")
-        columns, parts = stream(path, kind, name, args.stratified)
+        columns, parts, label, meta = stream(path, kind, name, args.stratified)
         samples = clean_ids(columns, kind, args.strip_suffix)
+        sample_md = [{k: v[j] for k, v in meta.items()} for j in range(len(samples))] if meta else None
+        default_units = None
+        if kind == "humann":
+            m = re.search(r"HUMAnN \S+ (.+)$", label or "")
+            default_units = m.group(1) if m else None
         for part in parts:
-            table = part.table(samples)
+            table = part.table(samples, sample_md)
             out = os.path.join(args.out_dir, f"{part.name}.biom")
             write(table, out, f"FORM {kind} {os.path.basename(path)}")
             summary["tables"].append({
@@ -182,7 +213,8 @@ def main():
                 "source": os.path.basename(path), "source_sha256": sha256(path),
                 "biom": os.path.basename(out), "biom_sha256": sha256(out),
                 "samples": len(samples), "features": len(part.features), "nonzero": int(table.nnz),
-                "units": units.get(part.name, units.get(name)),
+                "units": units.get(part.name, units.get(name, default_units)),
+                "header": label, "sample_metadata": sorted(meta),
             })
             sample_sets[part.name] = set(samples)
             print(f"{part.name}: {len(samples)} samples, {len(part.features)} features", flush=True)

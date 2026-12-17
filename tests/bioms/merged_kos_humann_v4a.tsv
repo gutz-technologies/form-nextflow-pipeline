@@ -1,4 +1,6 @@
-# Gene Family	sA_Abundance-RPKs	sB_Abundance-RPKs
+# READS_INITIAL	1000	2000
+# READS_UNMAPPED	100	300
+# Gene Family HUMAnN v4.0.0.alpha.2 Adjusted CPMs	sA	sB
 UNMAPPED	5	4
 UNGROUPED	1	0.5
 K00001	1.5	0

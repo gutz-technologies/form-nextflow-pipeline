@@ -16,7 +16,7 @@ samples are merged, other deliveries are not joined.
 | BIOM | From | Values |
 | --- | --- | --- |
 | `metaphlan.biom` | `merged_metaphlan_profiles.tsv` | Relative abundance (%), every clade row as MetaPhlAn wrote it |
-| `kos.biom`, `ecs.biom`, `pfams.biom`, `pathabundance.biom` | `merged_<feature>_<version>.tsv` | RPK, unstratified rows |
+| `kos.biom`, `ecs.biom`, `pfams.biom`, `pathabundance.biom` | `merged_<feature>_<version>.tsv` | As in the table's HUMAnN header (HUMAnN 4: Adjusted CPMs), unstratified rows; `# READS_INITIAL` / `# READS_UNMAPPED` become sample metadata `reads_initial` / `reads_unmapped` |
 | `<feature>_relab.biom` | `merged_<feature>_relab_<version>.tsv` | HUMAnN relative abundance, unstratified rows |
 | `<feature>_stratified.biom` | the same tables, `\|` rows | Only with `--bioms_stratified true` |
 | `biom_summary.json` | | Per BIOM: source file, SHA256 of source and BIOM, samples, features, non-zero count, units. No sample IDs |

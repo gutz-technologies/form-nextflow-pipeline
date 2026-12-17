@@ -9,7 +9,7 @@ nextflow.enable.dsl=2
 //
 // Inputs are the merged tables the run already wrote: MetaPhlAn's
 // merged_metaphlan_profiles.tsv and HUMAnN's merged_<feature>_<version>.tsv
-// (RPK and _relab). Values are kept as the tools wrote them.
+// (HUMAnN 4 adjusted CPMs and _relab). Values are kept as the tools wrote them.
 process form_bioms {
     label 'form_bioms'
     // HUMAnN's image has biom-format, numpy and scipy.
@@ -41,7 +41,8 @@ process form_bioms {
         def m = n =~ /^merged_(.+)_${version}\.tsv$/
         if (!m) return null
         def label = m[0][1]
-        label.endsWith('_relab') ? "${label}=relative abundance (HUMAnN renorm relab)" : "${label}=RPK"
+        // HUMAnN's own header gives the other tables' units (HUMAnN 4: Adjusted CPMs)
+        label.endsWith('_relab') ? "${label}=relative abundance (HUMAnN renorm relab)" : null
     }.findAll { it }
     def strip = params.metaphlan_index ? "--strip-suffix _${params.metaphlan_index}" : ''
     """
