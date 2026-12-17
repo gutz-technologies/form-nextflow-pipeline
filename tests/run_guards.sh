@@ -35,6 +35,7 @@ expect "remove --remove-temp-output"              "${base[@]}" --humann_options=
 expect "drop the nucleotide-search bypass"        "${base[@]}" --humann_bypass_nucleotide_search true
 expect "drop the nucleotide-search bypass"        "${base[@]}" --humann_options=--bypass-nucleotide-search
 expect "--medi_reads requires: --medi_db"        --outdir out --medi_reads "$root/tests/medi_reads/*.fa"
+expect "applies only with --medi_reads"         "${base[@]}" --medi_roster /dummy
 expect "--medi_reads matched no files"           --outdir out --medi_reads "$work/none/*.fa" --medi_db /d --medi_food_matches /d --medi_food_contents /d
 
 fake_host="$work/not_t2t"; mkdir -p "$fake_host"

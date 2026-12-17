@@ -7,14 +7,25 @@ nextflow.enable.dsl=2
 //
 //   nextflow run tests/medi_stub.nf -stub-run -c tests/stub.config --outdir <dir>
 
-include { MEDI } from '../subworkflows/medi.nf'
+include { MEDI; MEDI_EXPECTED } from '../subworkflows/medi.nf'
 
 workflow {
-    reads = Channel.of('sampleA', 'sampleB').map { s ->
+    // As in a full run: three samples reach profiling, HUMAnN writes
+    // unaligned reads for two. sampleC must reach MEDI as no_input, with
+    // neither its cleaned reads nor any classification.
+    cleaned = Channel.of('sampleA', 'sampleB', 'sampleC').map { s ->
+        tuple([id: s, paired_end: false], file("${workDir}/stub-input/${s}_cleaned.fastq"))
+    }
+    unaligned = Channel.of('sampleA', 'sampleB').map { s ->
         def f = file("${workDir}/stub-input/${s}_bowtie2_unaligned.fa")
         f.parent.mkdirs()
         f.text = ">r1\nACGT\n"
-        tuple(s, f)
+        tuple('db', s, f)
     }
-    MEDI(reads, '')
+    MEDI(MEDI_EXPECTED(cleaned, unaligned), Channel.empty(), '')
+    MEDI.out.sample_status.subscribe { f ->
+        def rows = f.readLines().collect { it.split('\t', -1) }.collectEntries { [it[0], it[1]] }
+        assert rows == [sampleA: 'unaligned_reads', sampleB: 'unaligned_reads', sampleC: 'none'] : rows
+        log.info 'MEDI stub roster OK'
+    }
 }
