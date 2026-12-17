@@ -8,9 +8,17 @@ outputs.
 one-VM profile `dnanexus_medi_local`:
 - DNAnexus Dev (2026-12-11/12): 8 public CHILD samples, food calls matching the AWS
   (nf-reads-profiler) run of the same method.
-- Gutz Main (2026-12-12): MARBLES delivery 1, the first full cohort, 96 samples (94 unaligned
-  FASTA plus 2 controls given as several cleaned FASTQ each), 481 GB of reads, at `690fe82` on
-  `mem3_ssd1_v2_x96` (high): 54 min, $6.73, all per-sample and merged outputs written.
+- Gutz Main (2026-12-12 to 2026-12-15) ran MARBLES at `690fe82` on
+  `mem3_ssd1_v2_x96` (high). Delivery 1 took 54 min for 96 samples ($6.73),
+  delivery 3 took 40 min for 33 ($4.94), and delivery 2 ran 563 in three
+  batches of 94–97 min each ($35.24 total).
+
+For a HUMAnN-based analysis, record samples without unaligned reads as
+no-input. Substituting cleaned FASTQs changes the input population. The initial
+MARBLES runs made that substitution for 16 samples. On December 16, a separate
+merge tool excluded those calls and rebuilt the delivery BIOMs with zero columns
+for no-input and no-hit samples, retaining all 692 columns across deliveries.
+Native handling is tracked in [issue #33](https://github.com/gutz-technologies/form-nextflow-pipeline/issues/33).
 
 MEDI inside the full FORM run on DNAnexus is not yet tested.
 
@@ -83,7 +91,7 @@ re-running that construction against current sources can change the database.
 The default `medi_input: humann` consumes HUMAnN's nucleotide-unaligned reads;
 `medi_input: kneaddata` uses the full cleaned reads. Outputs include per-sample
 Kraken reports, Bracken counts, lineage tables, food abundance/content CSVs,
-three BIOM tables, and a MultiQC report.
+three BIOM tables, and an optional MultiQC report.
 
 FORM currently requests about **415 GB RAM** for the Kraken process before
 resource caps are applied. The reference path is read directly inside tasks,
