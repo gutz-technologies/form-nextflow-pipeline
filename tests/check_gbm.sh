@@ -10,6 +10,28 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
+# A malformed table must never be converted to a plausible zero or partial profile.
+ko_awk="$root/modules/gbm/omixer_rpm/ko_input.awk"
+fixture="$root/tests/gbm/merged_kos_humann_v4a.tsv"
+tail -n +2 "$root/tests/gbm/expected_gbm_ko_input.tsv" | cut -f1 > "$work/required"
+reject_table() {
+    if awk -f "$ko_awk" "$work/required" - > /dev/null 2>"$work/error"; then
+        echo "FAIL  accepted $1" >&2
+        exit 1
+    fi
+    grep -q "$1" "$work/error"
+}
+head -3 "$fixture" | reject_table 'expected a merged table'
+sed -n '1p;4p;4p' "$fixture" | reject_table 'duplicate unstratified KO'
+head -4 "$fixture" | sed '4s/\t[^\t]*$//' | reject_table 'wrong KO column count'
+head -4 "$fixture" | sed '4s/\t[^\t]*$/\tNA/' | reject_table 'invalid KO abundance'
+
+if awk -f "$ko_awk" "$work/required" "$root/tests/bioms/merged_kos_relab_humann_v4a.tsv" > /dev/null 2>"$work/error"; then
+    echo "FAIL  accepted relative abundances" >&2
+    exit 1
+fi
+grep -q 'expected raw KO abundances' "$work/error"
+
 jar_url=https://github.com/raeslab/omixer-rpm/releases/download/v1.2.0/omixer-rpm-1.2-all.jar
 def_url=https://media.githubusercontent.com/media/raeslab/GBMs/21a2875d39a1b85338b9b10b5fe21eefa634fc55/supplementary/GBMs/GBM.inputfile.txt
 curl -sSLf -o "$work/omixer-rpm-1.2-all.jar" "$jar_url"

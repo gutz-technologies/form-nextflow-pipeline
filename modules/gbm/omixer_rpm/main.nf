@@ -38,7 +38,7 @@ process gbm_omixer_rpm {
         NF == 0 { next }
         { if (n == 0) { split(\$0, h, "\\t"); skip = (h[1] == drop) } buf[++n] = \$0 }
         END { flush(); if (kept != 55) { print "expected 55 GBM definitions, got " kept > "/dev/stderr"; exit 1 } }
-    ' ${definitions} > GBM.55.txt
+    ' "${definitions}" > GBM.55.txt
 
     # Every KO named in a step (alternatives are tab-separated, complexes comma-separated).
     awk -F'[\\t,]' '/^\\/\\/\\/\$/ { head = 1; next } NR == 1 || head { head = 0; next }
@@ -46,22 +46,12 @@ process gbm_omixer_rpm {
         | sort -u > required_kos.txt
     test "\$(wc -l < required_kos.txt)" -eq 157 || { echo "expected 157 required KOs" >&2; exit 1; }
 
-    # Unstratified KO rows only (no UNGROUPED, no "|" species rows); missing KOs are zero.
-    awk -F'\\t' -v OFS='\\t' '
-        NR == FNR { want[\$1] = 1; order[++k] = \$1; next }
-        /^# Gene Family/ { ns = NF - 1; \$1 = "entry"; print; next }
-        /^#/ || index(\$1, "|") { next }
-        { id = \$1; sub(/:.*/, "", id); if (id in want) row[id] = \$0 }
-        END {
-            if (!ns) { print "no header line in KO table" > "/dev/stderr"; exit 1 }
-            for (j = 1; j <= k; j++) {
-                id = order[j]
-                if (id in row) { split(row[id], f, "\\t"); line = id; for (c = 2; c <= ns + 1; c++) line = line OFS f[c]; print line }
-                else { line = id; for (c = 1; c <= ns; c++) line = line OFS 0; print line }
-            }
-        }' required_kos.txt ${kos} > gbm_ko_input.tsv
+    cat > ko_input.awk <<'AWK'
+    ${moduleDir.resolve("ko_input.awk").text}
+AWK
+    awk -f ko_input.awk required_kos.txt "${kos}" > gbm_ko_input.tsv
 
-    java -Xmx${task.memory.toGiga() > 1 ? task.memory.toGiga() - 1 : 1}g -jar ${jar} \\
+    java -Xmx${task.memory.toGiga() > 1 ? task.memory.toGiga() - 1 : 1}g -jar "${jar}" \\
         -a 1 -i gbm_ko_input.tsv -d GBM.55.txt -o modules \\
         -c ${params.gbm_coverage} --complex-rule all -s median -e 2 -t ${task.cpus}
     cp modules/modules.tsv gbm_modules_abundance.tsv
@@ -75,7 +65,7 @@ process gbm_omixer_rpm {
         printf 'excluded_modules\\tMGB012\\n'
         printf 'normalization\\tnone (HUMAnN merged KO table scale)\\n'
         printf 'java\\t%s\\n' "\$(java -version 2>&1 | head -1)"
-        for f in ${jar} ${definitions} ${kos} GBM.55.txt gbm_ko_input.tsv gbm_modules_abundance.tsv gbm_modules_coverage.tsv; do
+        for f in "${jar}" "${definitions}" "${kos}" GBM.55.txt gbm_ko_input.tsv gbm_modules_abundance.tsv gbm_modules_coverage.tsv; do
             printf 'sha256:%s\\t%s\\n' "\$f" "\$(sha256sum "\$f" | cut -d' ' -f1)"
         done
     } > gbm_provenance.tsv

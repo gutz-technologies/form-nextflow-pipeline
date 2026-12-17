@@ -10,6 +10,18 @@ CHILD/BIS/GEMMA TRE production method; `tests/check_gbm.sh` runs it on a
 synthetic table in CI. MARBLES delivery 1 GBMs were made with the same script
 on 2026-12-11.
 
+## Input checks
+
+Use the original merged KO table. The workflow selects the exact
+`merged_kos_<version>.tsv` filename. Standalone mode rejects the standard
+`merged_kos_relab_*` filename. If you rename a table, verify its scale first.
+
+At least one unstratified KO must be present, even if it falls outside the
+157 required KOs. This prevents an unrelated gene-family table from becoming
+an all-zero profile. Missing individual KOs still contribute zero. Duplicate
+required KOs, invalid abundances and incomplete rows stop the task.
+Set `--gbm_coverage` as a fraction between 0 and 1 (default 0.66).
+
 ## Software and major dependencies
 
 | Component | Version or identity | Evidence |
@@ -52,8 +64,7 @@ their upstream LFS object identifiers. Pinned download URLs are in the
 The existing local `/Databases/omixer-rpm/GBM.inputfile.txt` is **4914 bytes**, with
 SHA256 `a73637f95df556af0322be5b32b549b2304e82120ebbbd5751cae58df71eb082`.
 It matches the upstream file after CRLF-to-LF normalization, but its exact bytes
-differ. The production reference must explicitly select one representation and
-record that representation's checksum.
+differ. The module requires the 4685-byte LF representation pinned above.
 
 ## Integration decisions
 
