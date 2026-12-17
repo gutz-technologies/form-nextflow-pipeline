@@ -10,7 +10,8 @@ process kraken {
     tag "$sample"
 
     input:
-    tuple val(sample), path(reads)
+    // Different lanes can have the same basename within one sample.
+    tuple val(sample), path(reads, stageAs: 'lane??/*')
 
     val subdir
 
