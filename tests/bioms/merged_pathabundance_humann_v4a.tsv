@@ -1,0 +1,6 @@
+# READS_INITIAL	1000	2000
+# READS_UNMAPPED	100	300
+# Pathway HUMAnN v4.0.0.alpha.2	sA_Abundance	sB_Abundance
+PWY: pathway	0	0
+UNINTEGRATED	2	1
+PWY: pathway|g__X	3	4

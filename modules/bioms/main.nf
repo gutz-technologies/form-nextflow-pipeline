@@ -1,6 +1,16 @@
 #!/usr/bin/env nextflow
 nextflow.enable.dsl=2
 
+// NAME=KIND for one merged table: MetaPhlAn's, or HUMAnN's merged_<NAME>_<version>.tsv
+def biomSpec(filename, version) {
+    if (filename == 'merged_metaphlan_profiles.tsv')
+        return 'metaphlan=metaphlan'
+    def end = "_${version}.tsv"
+    if (!filename.startsWith('merged_') || !filename.endsWith(end) || filename.size() <= 'merged_'.size() + end.size())
+        error "form_bioms: no rule for ${filename}"
+    return "${filename[('merged_'.size())..<(filename.size() - end.size())]}=humann"
+}
+
 // One BIOM file per merged table of this run (bin/form_bioms.py), so a
 // sequencing delivery run once gives one BIOM per output, next to its
 // per-sample files, with a README.md for the deposit. These are the unmerged
@@ -26,38 +36,18 @@ process form_bioms {
     path "README.md", emit: readme
 
     script:
-    def version = params.humann_version
-    def specs = tables.collect { f ->
-        def n = f.name
-        if (n == 'merged_metaphlan_profiles.tsv')
-            return "metaphlan=metaphlan:${f}"
-        def m = n =~ /^merged_(.+)_${version}\.tsv$/
-        if (m)
-            return "${m[0][1]}=humann:${f}"
-        error "form_bioms: no rule for ${n}"
-    }
-    def units = tables.collect { it.name }.collect { n ->
-        if (n == 'merged_metaphlan_profiles.tsv') return 'metaphlan=relative abundance (%)'
-        def m = n =~ /^merged_(.+)_${version}\.tsv$/
-        if (!m) return null
-        def label = m[0][1]
-        // HUMAnN's own header gives the other tables' units (HUMAnN 4: Adjusted CPMs)
-        label.endsWith('_relab') ? "${label}=relative abundance (HUMAnN renorm relab)" : null
-    }.findAll { it }
-    def strip = params.metaphlan_index ? "--strip-suffix _${params.metaphlan_index}" : ''
+    def specs = tables.collect { f -> "${biomSpec(f.name, params.humann_version)}:${f}" }
     """
     form_bioms.py ${specs.join(' ')} \\
-        ${units.collect { "--units '${it}'" }.join(' ')} \\
-        ${strip} \\
         ${params.bioms_stratified ? '--stratified' : ''} \\
         --out-dir bioms --summary biom_summary.json --readme README.md \\
         --note 'pipeline=form-nextflow-pipeline ${workflow.manifest.version ?: ''} (${workflow.commitId ?: 'local checkout'})'
     """
 
     stub:
-    def names = tables.collect { f ->
-        def m = f.name =~ /^merged_(.+)_${params.humann_version}\.tsv$/
-        m ? m[0][1] : 'metaphlan'
+    def names = tables.collectMany { f ->
+        def (name, kind) = biomSpec(f.name, params.humann_version).split('=')
+        kind == 'humann' && params.bioms_stratified ? [name, "${name}_stratified"] : [name]
     }
     """
     mkdir -p bioms
