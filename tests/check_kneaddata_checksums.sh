@@ -146,12 +146,24 @@ grep -Fxq "$(md5sum "$fastq" | cut -c1-32)  $(basename "$fastq")" "$published"
 cp "$published" "$tmp/changed.md5"
 
 # A damaged index is disposable. Isolate the session from other test runs.
-indexes=(.nextflow/form-md5/v1-*.json)
+indexes=(.nextflow/form-md5/v1-*.txt)
 [[ ${#indexes[@]} == 1 && -f "${indexes[0]}" ]]
-echo broken > "${indexes[0]}"
+# Keep just one completed digest, plus a torn record from an interrupted run.
+tail -n 1 "${indexes[0]}" > "$tmp/partial"
+echo broken >> "$tmp/partial"
+cp "$tmp/partial" "${indexes[0]}"
+resume_head_checksums 1 9
+cmp "$tmp/changed.md5" "$published"
+grep -Fq "Ignoring invalid KneadData checksum index entry" "$tmp/reuse.log"
+# A structurally valid line with a changed digest must also be rejected.
+sed -E 's/ [0-9a-f]{32} / 00000000000000000000000000000000 /' "$tmp/partial" | head -1 > "${indexes[0]}"
+resume_head_checksums 0 10
+grep -Fq "Ignoring invalid KneadData checksum index entry" "$tmp/reuse.log"
+cmp "$tmp/changed.md5" "$published"
+rm "${indexes[0]}"
 resume_head_checksums 0 10
 cmp "$tmp/changed.md5" "$published"
-echo "ok    selective rehash and corrupt-index recovery"
+echo "ok    selective rehash and partial, corrupt and missing index recovery"
 
 # Stub run: an empty checksums.md5, as the distributed stubs publish.
 nextflow run "$root/tests/kneaddata_checksums.nf" -stub-run \

@@ -66,8 +66,9 @@ single task stages the whole cohort's reads.
 ### Head mode (opt-in)
 
 `--kneaddata_checksum_mode head` hashes the same files on the Nextflow head
-instead. The head streams each file through Java NIO, from the local disk or
-from `dx://`, without staging a full local copy. `--kneaddata_checksum_threads`
+instead. The head reads local files with Java NIO and pipes DNAnexus files
+from `dx cat` by immutable file ID. The head needs the DNAnexus CLI for
+`dx://` inputs. `--kneaddata_checksum_threads`
 (default 8, 1 to 32) sets how many files it reads at once. Hashing starts as
 each sample leaves KneadData. The file list, line format, sort order,
 published path and `FORM.out.checksums` are the same as in distributed mode.
@@ -80,18 +81,25 @@ files, so benchmark it on your workload.
 When resuming in head mode, keep these differences in mind.
 
 - Head mode replaces a local manifest atomically. It reuses an identical
-  remote manifest and stops if the remote contents differ. Choose a fresh
-  output directory when adding recovered samples to a remote run.
+  remote manifest. If a remote `checksums.md5` already exists with different
+  contents, FORM preserves it, publishes `checksums.<sha256>.md5` in the
+  same folder and logs the new path. Use the emitted `FORM.out.checksums`
+  path for the current run. Choose a fresh output folder if downstream tools
+  always read the literal name `checksums.md5`.
 - On the first head run, FORM hashes every selected FASTQ and saves a
-  private index under `.nextflow/form-md5/` in the launch directory.
+  per-session index under `.nextflow/form-md5/` in the launch directory.
   Keep that directory and resume the same session. On DNAnexus, set
   `preserve_cache=true` and pass the session ID as `resume` on the next run.
   The DNAnexus Nextflow launcher includes this index in its cache archive.
+  Each successful hash is recorded immediately. Completed entries survive
+  an interrupted run if the launcher saves that archive. Terminating a head
+  before the archive upload can lose the latest entries.
 - Head mode reuses an MD5 only for the same DNAnexus file ID or matching
   local Unix file identity, size and change timestamps. It regenerates the
   sorted manifest from the current file list. New or replaced files are
-  hashed, and removed samples are omitted. Missing or invalid indexes and
-  unsupported filesystems fall back to reading the FASTQs. The log reports
+  hashed, and removed samples are omitted. Entries with invalid integrity
+  checks are skipped. Missing entries and unsupported filesystems fall
+  back to reading the FASTQs. The log reports
   how many files were reused and hashed. Start a fresh session to force
   verification of every byte.
 - Switching modes does not change the KneadData task hashes, so
