@@ -52,12 +52,14 @@ process fake_single_kneaddata {
     """
 }
 
+params.empty_fixture = false
+
 workflow {
     paired = fake_paired_kneaddata(Channel.of('sampleB', 'sampleA'))
         .map { sample, reads -> [ [id: sample, paired_end: true], reads ] }
     single = fake_single_kneaddata(Channel.of('sampleC'))
         .map { sample, reads -> [ [id: sample, paired_end: false], reads ] }
 
-    KNEADDATA_CHECKSUMS(paired.mix(single))
+    KNEADDATA_CHECKSUMS(params.empty_fixture ? Channel.empty() : paired.mix(single))
     KNEADDATA_CHECKSUMS.out.checksums.view { "emitted ${it.name}" }
 }

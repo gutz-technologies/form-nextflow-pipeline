@@ -150,9 +150,10 @@ indexes=(.nextflow/form-md5/v1-*.txt)
 [[ ${#indexes[@]} == 1 && -f "${indexes[0]}" ]]
 # Keep just one completed digest, plus a torn record from an interrupted run.
 tail -n 1 "${indexes[0]}" > "$tmp/partial"
-echo broken >> "$tmp/partial"
+printf broken >> "$tmp/partial"
 cp "$tmp/partial" "${indexes[0]}"
 resume_head_checksums 1 9
+resume_head_checksums 10 0
 cmp "$tmp/changed.md5" "$published"
 grep -Fq "Ignoring invalid KneadData checksum index entry" "$tmp/reuse.log"
 # A structurally valid line with a changed digest must also be rejected.
@@ -186,3 +187,14 @@ if [[ -e "$tmp/env-out/kneaddata/checksums.md5" ]]; then
     exit 1
 fi
 echo "ok    head mode skips -GET-ENV"
+
+# Empty input must close the channel without a manifest or a null emission.
+nextflow run "$root/tests/kneaddata_checksums.nf" -c "$root/tests/stub.config" \
+    -w "$tmp/empty-work" --outdir "$tmp/empty-out" --empty_fixture true \
+    --kneaddata_checksum_mode head --kneaddata_checksum_threads 1 \
+    -ansi-log false | tee "$tmp/empty.log"
+if grep -q '^emitted ' "$tmp/empty.log" || [[ -e "$tmp/empty-out/kneaddata/checksums.md5" ]]; then
+    echo "FAIL  empty input produced a manifest"
+    exit 1
+fi
+echo "ok    no manifest for empty input"

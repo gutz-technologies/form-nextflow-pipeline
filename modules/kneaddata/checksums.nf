@@ -142,7 +142,8 @@ def checksumEntry(f, previous, index) {
             throw new IOException("File changed during hashing: ${f.name}")
         def record = key + ' ' + digest
         synchronized (index) {
-            java.nio.file.Files.writeString(index, record + ' ' + sha256(record) + '\n',
+            // Separate the new record even if a prior write lost its final newline.
+            java.nio.file.Files.writeString(index, '\n' + record + ' ' + sha256(record) + '\n',
                 java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND)
         }
     }
@@ -259,7 +260,11 @@ workflow KNEADDATA_CHECKSUMS {
                     files.collect { f -> [name: f.name, future: pool.submit({ -> checksumEntry(f, previous, index) } as java.util.concurrent.Callable)] }
                 }
                 .toList()
-                .map { jobs -> jobs ? publishChecksums(jobs, pool) : pool.shutdown() }
+                .filter { jobs ->
+                    if (jobs.isEmpty()) pool.shutdown()
+                    !jobs.isEmpty()
+                }
+                .map { jobs -> publishChecksums(jobs, pool) }
         }
     } else {
         kneaddata_md5(fastqs)
