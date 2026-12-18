@@ -21,11 +21,32 @@
           "description": "Instead of readsdir: a CSV with columns sample,read_1,read_2 (read paths may be dx:// URIs). Use it to run a subset of samples under their usual IDs."
         }
       }
+    },
+    "kneaddata_checksum_options": {
+      "title": "KneadData checksums",
+      "description": "No defaults here, so an unset input never overrides the run YAML; the defaults are in conf/params.config.",
+      "type": "object",
+      "properties": {
+        "kneaddata_checksum_mode": {
+          "type": "string",
+          "enum": ["distributed", "head"],
+          "description": "Where checksums.md5 is computed: distributed (default; one cached task per sample) or head (the Nextflow head streams the FASTQs; not cached)."
+        },
+        "kneaddata_checksum_threads": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32,
+          "description": "Head mode only: files hashed at once on the head (default 8)."
+        }
+      }
     }
   },
   "allOf": [
     {
       "$ref": "#/definitions/input_options"
+    },
+    {
+      "$ref": "#/definitions/kneaddata_checksum_options"
     }
   ]
 }

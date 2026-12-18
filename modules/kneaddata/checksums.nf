@@ -2,8 +2,9 @@
 nextflow.enable.dsl=2
 
 // One checksum file for the FASTQ files KneadData publishes under kneaddata/.
-// Each sample is hashed in its own task, so no worker stages the whole
-// cohort's reads; a small task then merges the per-sample lines.
+// Default (distributed): each sample is hashed in its own task, so no worker
+// stages the whole cohort's reads; a small task then merges the per-sample
+// lines. Head mode (below) hashes on the Nextflow head instead.
 //
 // bioBakery publishes those files from the task directory and does not emit
 // them. The paired cleaned channel is the concatenated FASTQ, and publishDir
@@ -90,6 +91,68 @@ process kneaddata_checksums {
     '''
 }
 
+// ── Head mode (--kneaddata_checksum_mode head) ────────────────────────────
+// The Nextflow head streams each file through Java NIO (local or dx://) on a
+// bounded thread pool and writes checksums.md5 itself: no worker tasks, so
+// nothing is cached and -resume hashes every file again.
+
+// "<md5>  <name>", the md5sum text format.
+def md5Line(f) {
+    def md = java.security.MessageDigest.getInstance('MD5')
+    byte[] buf = new byte[1 << 20]
+    java.nio.file.Files.newInputStream(f).withCloseable { stream ->
+        int n
+        while ((n = stream.read(buf)) != -1)
+            md.update(buf, 0, n)
+    }
+    return md.digest().encodeHex().toString() + '  ' + f.name
+}
+
+// Wait for every hash, sort by file name as `LC_ALL=C sort -k 2` does for
+// these ASCII names, and publish <outdir>/kneaddata/checksums.md5.
+def publishChecksums(List jobs, pool) {
+    try {
+        def lines = jobs.collect { job ->
+            try {
+                job.future.get()
+            } catch (java.util.concurrent.ExecutionException e) {
+                error "ERROR: KneadData checksum failed for ${job.name}: ${e.cause}"
+            }
+        }.sort { a, b -> a.substring(34) <=> b.substring(34) }
+        def text = lines.join('\n') + '\n'
+        return writeChecksums(text)
+    } finally {
+        pool.shutdownNow()
+    }
+}
+
+// Never delete a good manifest before its replacement has been written.
+// A remote provider may not implement atomic replacement or allow deletes.
+def writeChecksums(String text) {
+    def dir = file("${params.outdir}/kneaddata")
+    dir.mkdirs()
+    def target = dir.resolve('checksums.md5')
+    def local = dir.fileSystem == java.nio.file.FileSystems.getDefault()
+    if (!local && target.exists()) {
+        if (target.text == text) return target
+        error "ERROR: Existing remote checksums.md5 differs. Use a fresh --outdir to keep the previous manifest."
+    }
+    def tmp = local ? java.nio.file.Files.createTempFile(dir, '.checksums-', '.tmp')
+                    : java.nio.file.Files.createTempFile('kneaddata-checksums', '.md5')
+    try {
+        tmp.text = text
+        if (local) {
+            java.nio.file.Files.move(tmp, target, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                                     java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } else {
+            tmp.copyTo(target)
+        }
+        return target
+    } finally {
+        java.nio.file.Files.deleteIfExists(tmp)
+    }
+}
+
 workflow KNEADDATA_CHECKSUMS {
     take:
     cleaned   // [ [id, paired_end], cleaned reads ], one item per sample
@@ -102,9 +165,35 @@ workflow KNEADDATA_CHECKSUMS {
         tuple(meta.id.toString(), found)
     }
 
-    kneaddata_md5(fastqs)
-    kneaddata_checksums(kneaddata_md5.out.md5.collect())
+    if (params.kneaddata_checksum_mode == 'head') {
+        if (workflow.runName.endsWith('-GET-ENV')) {
+            // DNAnexus config pass: read no files.
+            checksums = Channel.empty()
+        } else if (workflow.stubRun) {
+            // Same empty file the distributed stubs publish.
+            checksums = fastqs.collect().map { writeChecksums('') }
+        } else {
+            def threads = params.kneaddata_checksum_threads as int
+            def pool = java.util.concurrent.Executors.newFixedThreadPool(threads, { Runnable r ->
+                def t = new Thread(r, 'kneaddata-md5')
+                t.daemon = true
+                t
+            } as java.util.concurrent.ThreadFactory)
+            // Start hashing each sample as KneadData finishes it.
+            checksums = fastqs
+                .flatMap { sample, files ->
+                    files.collect { f -> [name: f.name, future: pool.submit({ -> md5Line(f) } as java.util.concurrent.Callable)] }
+                }
+                .toList()
+                .filter { it }
+                .map { jobs -> publishChecksums(jobs, pool) }
+        }
+    } else {
+        kneaddata_md5(fastqs)
+        kneaddata_checksums(kneaddata_md5.out.md5.collect())
+        checksums = kneaddata_checksums.out.checksums
+    }
 
     emit:
-    checksums = kneaddata_checksums.out.checksums
+    checksums
 }

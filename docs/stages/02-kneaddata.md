@@ -58,9 +58,42 @@ The file names are relative to the `kneaddata` directory.
 Nextflow does not put the concatenated FASTQ in this directory.
 `checksums.md5` does not list that file.
 
-Each sample's files are hashed in their own small task, and a final task
-merges the lines, so no single task stages the whole cohort's reads.
+By default (`--kneaddata_checksum_mode distributed`), each sample's files are
+hashed in their own small task, and a final task merges the lines, so no
+single task stages the whole cohort's reads.
 `FORM.out.checksums` carries this file.
+
+### Head mode (opt-in)
+
+`--kneaddata_checksum_mode head` hashes the same files on the Nextflow head
+instead. The head streams each file through Java NIO, from the local disk or
+from `dx://`, without staging a full local copy. `--kneaddata_checksum_threads`
+(default 8, 1 to 32) sets how many files it reads at once. Hashing starts as
+each sample leaves KneadData. The file list, line format, sort order,
+published path and `FORM.out.checksums` are the same as in distributed mode.
+
+A ten-sample DNAnexus prototype matched all 40 distributed checksums in
+88.1 s with one thread, 24.4 s with four and 13.4 s with eight. The prototype
+assigned a sample to each thread. This implementation schedules individual
+files, so benchmark it on your workload.
+
+When resuming in head mode, keep these differences in mind.
+
+- Head mode replaces a local manifest atomically. It reuses an identical
+  remote manifest and stops if the remote contents differ. Choose a fresh
+  output directory when adding recovered samples to a remote run.
+- It has no task, so it is not cached. Every run, including `-resume`,
+  reads and hashes every published FASTQ again. The work is network reads
+  on the head, not worker time.
+- Switching modes does not change the KneadData task hashes, so
+  `-resume` still reuses KneadData. Moving from head to distributed starts
+  the per-sample hashing tasks fresh.
+- A DNAnexus `-GET-ENV` config pass hashes nothing. A `-stub-run` publishes
+  an empty `checksums.md5`, as the distributed stubs do.
+
+Distributed mode stays the default and the fallback; use it if the head
+is short on network or memory headroom.
+
 The channel is empty with `--run_qc false`.
 The channel is empty with `--check_inputs_only true`.
 

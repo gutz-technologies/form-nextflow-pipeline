@@ -69,6 +69,11 @@ workflow {
         error "ERROR: give --readsdir or --samplesheet, not both."
     if (params.check_inputs_only && !params.check_inputs)
         error "ERROR: --check_inputs_only true needs --check_inputs true."
+    if (!(params.kneaddata_checksum_mode in ['distributed', 'head']))
+        error "ERROR: --kneaddata_checksum_mode must be distributed or head (got ${params.kneaddata_checksum_mode})."
+    def md5Threads = params.kneaddata_checksum_threads.toString()
+    if (!md5Threads.isInteger() || !(md5Threads.toInteger() in 1..32))
+        error "ERROR: --kneaddata_checksum_threads must be an integer from 1 to 32 (got ${md5Threads})."
 
     // ── KneadData host reference: FORM requires hg39T2T ───────────────────
     // Checked only for a local directory; remote URIs (s3://, dx://) are

@@ -85,3 +85,57 @@ cp "$published" "$stage/checksums.md5"
     md5sum -c checksums.md5
 )
 echo "ok    md5sum -c"
+
+# ── Head mode ────────────────────────────────────────────────────────────────
+# -resume reuses the fake KneadData tasks, so head mode hashes the same FASTQs
+# and must publish the same bytes, over the distributed file, with no
+# kneaddata_md5 or kneaddata_checksums task.
+cp "$published" "$tmp/distributed.md5"
+for threads in 8 1; do
+    echo stale > "$published"
+    nextflow run tests/kneaddata_checksums.nf \
+        -c tests/stub.config \
+        -w "$tmp/work" \
+        -resume \
+        -with-trace "$tmp/head-$threads.trace" \
+        --outdir "$tmp/out" \
+        --kneaddata_checksum_mode head \
+        --kneaddata_checksum_threads "$threads" \
+        -ansi-log false | tee "$tmp/head-$threads.log"
+    if ! cmp "$tmp/distributed.md5" "$published"; then
+        echo "FAIL  head mode ($threads threads) checksums.md5 differs from distributed"
+        diff "$tmp/distributed.md5" "$published" || true
+        exit 1
+    fi
+    if grep -E 'kneaddata_(md5|checksums)' "$tmp/head-$threads.trace"; then
+        echo "FAIL  head mode ran a checksum task"
+        exit 1
+    fi
+    if ! grep -qx 'emitted checksums.md5' "$tmp/head-$threads.log"; then
+        echo "FAIL  head mode emitted no checksums.md5"
+        exit 1
+    fi
+    echo "ok    head mode, $threads threads, same checksums.md5"
+done
+
+# Stub run: an empty checksums.md5, as the distributed stubs publish.
+nextflow run tests/kneaddata_checksums.nf -stub-run \
+    -c tests/stub.config -w "$tmp/stub-work" --outdir "$tmp/stub-out" \
+    --kneaddata_checksum_mode head -ansi-log false
+stub="$tmp/stub-out/kneaddata/checksums.md5"
+if [[ ! -e "$stub" || -s "$stub" ]]; then
+    echo "FAIL  head stub run should publish an empty checksums.md5"
+    exit 1
+fi
+echo "ok    head mode stub run"
+
+# DNAnexus config pass (-GET-ENV): hash and publish nothing.
+# Run names must be new in this launch directory's history.
+nextflow run tests/kneaddata_checksums.nf -name "md5-$$-$RANDOM-GET-ENV" \
+    -c tests/stub.config -w "$tmp/env-work" --outdir "$tmp/env-out" \
+    --kneaddata_checksum_mode head -ansi-log false
+if [[ -e "$tmp/env-out/kneaddata/checksums.md5" ]]; then
+    echo "FAIL  head mode published checksums.md5 in a -GET-ENV run"
+    exit 1
+fi
+echo "ok    head mode skips -GET-ENV"

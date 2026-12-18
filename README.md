@@ -152,6 +152,8 @@ Nextflow sorts the lines by file name.
 The file names are relative to this directory.
 Nextflow does not put the concatenated FASTQ in this directory.
 `checksums.md5` does not list that file.
+To hash on the Nextflow head instead of in worker tasks, see
+[Head mode](docs/stages/02-kneaddata.md#head-mode-opt-in).
 
 Go to the KneadData directory.
 Run the check below.

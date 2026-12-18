@@ -8,6 +8,7 @@ nextflow.enable.dsl = 2
 // tests/bin/kneaddata_checksums.sh points at the repository script.
 //
 //   nextflow run tests/kneaddata_checksums.nf -c tests/stub.config --outdir <dir>
+//     [--kneaddata_checksum_mode head --kneaddata_checksum_threads N]
 
 include { KNEADDATA_CHECKSUMS } from '../modules/kneaddata/checksums.nf'
 
@@ -58,4 +59,5 @@ workflow {
         .map { sample, reads -> [ [id: sample, paired_end: false], reads ] }
 
     KNEADDATA_CHECKSUMS(paired.mix(single))
+    KNEADDATA_CHECKSUMS.out.checksums.view { "emitted ${it.name}" }
 }
