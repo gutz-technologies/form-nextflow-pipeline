@@ -6,10 +6,10 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-cd "$root"
+cd "$tmp"
 
-nextflow run tests/kneaddata_checksums.nf \
-    -c tests/stub.config \
+nextflow run "$root/tests/kneaddata_checksums.nf" \
+    -c "$root/tests/stub.config" \
     -w "$tmp/work" \
     --outdir "$tmp/out" \
     -ansi-log false
@@ -93,8 +93,8 @@ echo "ok    md5sum -c"
 cp "$published" "$tmp/distributed.md5"
 for threads in 8 1; do
     echo stale > "$published"
-    nextflow run tests/kneaddata_checksums.nf \
-        -c tests/stub.config \
+    nextflow run "$root/tests/kneaddata_checksums.nf" \
+        -c "$root/tests/stub.config" \
         -w "$tmp/work" \
         -resume \
         -with-trace "$tmp/head-$threads.trace" \
@@ -115,12 +115,47 @@ for threads in 8 1; do
         echo "FAIL  head mode emitted no checksums.md5"
         exit 1
     fi
+    if [[ $threads == 8 ]]; then
+        grep -Fq 'KneadData MD5: reused 0, hashed 10' "$tmp/head-$threads.log"
+    else
+        grep -Fq 'KneadData MD5: reused 10, hashed 0' "$tmp/head-$threads.log"
+    fi
     echo "ok    head mode, $threads threads, same checksums.md5"
 done
 
+# A cached task can still have a replaced sibling FASTQ. Preserve size
+# and mtime to catch cache keys based on those two fields alone.
+resume_head_checksums() {
+    nextflow run "$root/tests/kneaddata_checksums.nf" -c "$root/tests/stub.config" \
+        -w "$tmp/work" -resume --outdir "$tmp/out" \
+        --kneaddata_checksum_mode head --kneaddata_checksum_threads 4 -ansi-log false | tee "$tmp/reuse.log"
+    grep -Fq "KneadData MD5: reused $1, hashed $2" "$tmp/reuse.log"
+}
+fastq=$(find "$tmp/work" -type f -name sampleA_kneaddata_paired_1.fastq.gz -print -quit)
+python3 - "$fastq" <<'PYFILE'
+import os, pathlib, sys
+p = pathlib.Path(sys.argv[1])
+st = p.stat()
+data = bytearray(p.read_bytes())
+data[4] ^= 1  # gzip timestamp field
+p.write_bytes(data)
+os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+PYFILE
+resume_head_checksums 9 1
+grep -Fxq "$(md5sum "$fastq" | cut -c1-32)  $(basename "$fastq")" "$published"
+cp "$published" "$tmp/changed.md5"
+
+# A damaged index is disposable. Isolate the session from other test runs.
+indexes=(.nextflow/form-md5/v1-*.json)
+[[ ${#indexes[@]} == 1 && -f "${indexes[0]}" ]]
+echo broken > "${indexes[0]}"
+resume_head_checksums 0 10
+cmp "$tmp/changed.md5" "$published"
+echo "ok    selective rehash and corrupt-index recovery"
+
 # Stub run: an empty checksums.md5, as the distributed stubs publish.
-nextflow run tests/kneaddata_checksums.nf -stub-run \
-    -c tests/stub.config -w "$tmp/stub-work" --outdir "$tmp/stub-out" \
+nextflow run "$root/tests/kneaddata_checksums.nf" -stub-run \
+    -c "$root/tests/stub.config" -w "$tmp/stub-work" --outdir "$tmp/stub-out" \
     --kneaddata_checksum_mode head -ansi-log false
 stub="$tmp/stub-out/kneaddata/checksums.md5"
 if [[ ! -e "$stub" || -s "$stub" ]]; then
@@ -131,8 +166,8 @@ echo "ok    head mode stub run"
 
 # DNAnexus config pass (-GET-ENV): hash and publish nothing.
 # Run names must be new in this launch directory's history.
-nextflow run tests/kneaddata_checksums.nf -name "md5-$$-$RANDOM-GET-ENV" \
-    -c tests/stub.config -w "$tmp/env-work" --outdir "$tmp/env-out" \
+nextflow run "$root/tests/kneaddata_checksums.nf" -name "md5-$$-$RANDOM-GET-ENV" \
+    -c "$root/tests/stub.config" -w "$tmp/env-work" --outdir "$tmp/env-out" \
     --kneaddata_checksum_mode head -ansi-log false
 if [[ -e "$tmp/env-out/kneaddata/checksums.md5" ]]; then
     echo "FAIL  head mode published checksums.md5 in a -GET-ENV run"

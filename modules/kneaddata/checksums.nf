@@ -93,11 +93,57 @@ process kneaddata_checksums {
 
 // ── Head mode (--kneaddata_checksum_mode head) ────────────────────────────
 // The Nextflow head streams each file through Java NIO (local or dx://) on a
-// bounded thread pool and writes checksums.md5 itself: no worker tasks, so
-// nothing is cached and -resume hashes every file again.
+// bounded thread pool. DNAnexus archives .nextflow with the session, so
+// this small index travels with -resume even when the head VM changes.
+def checksumIdentity(f) {
+    // DxPath resolves a path to an immutable object ID. A new object with
+    // the same path and size must miss. Avoid an extra describe per file.
+    if (f.fileSystem.provider().scheme == 'dx') {
+        def id = f.getFileId()
+        return id ==~ /file-[A-Za-z0-9]{24}/ ? id : null
+    }
+    if (f.fileSystem.supportedFileAttributeViews().contains('unix')) {
+        def a = java.nio.file.Files.readAttributes(f, 'unix:dev,ino,size,ctime,lastModifiedTime')
+        return [f.toUri(), a.dev, a.ino, a.size, a.ctime, a.lastModifiedTime].join('|')
+    }
+    return null  // Unknown version semantics: always hash.
+}
 
-// "<md5>  <name>", the md5sum text format.
-def md5Line(f) {
+def loadChecksumIndex(path) {
+    if (!path.exists()) return [:]
+    try {
+        def entries = new groovy.json.JsonSlurper().parseText(path.text)
+        if (entries instanceof Map && entries.every { k, v -> v instanceof String && v ==~ /[0-9a-f]{32}/ })
+            return new HashMap(entries)
+    } catch (Exception ignored) {
+        // An unreadable index can be rebuilt from the FASTQs.
+    }
+    log.warn 'Ignoring invalid KneadData checksum index'
+    return [:]
+}
+
+def saveChecksumIndex(path, entries) {
+    path.parent.mkdirs()
+    def tmp = java.nio.file.Files.createTempFile(path.parent, 'index-', '.tmp')
+    try {
+        tmp.text = groovy.json.JsonOutput.toJson(entries)
+        java.nio.file.Files.move(tmp, path, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                                 java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    } finally {
+        java.nio.file.Files.deleteIfExists(tmp)
+    }
+}
+
+def checksumEntry(f, previous) {
+    def key = checksumIdentity(f)
+    def hit = key ? previous[key] : null
+    def digest = hit ?: fileMd5(f)
+    if (!hit && key && key != checksumIdentity(f))
+        throw new IOException("File changed during hashing: ${f.name}")
+    return [key: key, md5: digest, reused: hit != null, line: digest + '  ' + f.name]
+}
+
+def fileMd5(f) {
     def md = java.security.MessageDigest.getInstance('MD5')
     byte[] buf = new byte[1 << 20]
     java.nio.file.Files.newInputStream(f).withCloseable { stream ->
@@ -105,20 +151,25 @@ def md5Line(f) {
         while ((n = stream.read(buf)) != -1)
             md.update(buf, 0, n)
     }
-    return md.digest().encodeHex().toString() + '  ' + f.name
+    return md.digest().encodeHex().toString()
 }
 
 // Wait for every hash, sort by file name as `LC_ALL=C sort -k 2` does for
 // these ASCII names, and publish <outdir>/kneaddata/checksums.md5.
-def publishChecksums(List jobs, pool) {
+def publishChecksums(List jobs, pool, index) {
     try {
-        def lines = jobs.collect { job ->
+        def results = jobs.collect { job ->
             try {
                 job.future.get()
             } catch (java.util.concurrent.ExecutionException e) {
                 error "ERROR: KneadData checksum failed for ${job.name}: ${e.cause}"
             }
-        }.sort { a, b -> a.substring(34) <=> b.substring(34) }
+        }
+        def entries = results.findAll { it.key }.collectEntries { [(it.key): it.md5] }
+        saveChecksumIndex(index, entries)
+        def hits = results.count { it.reused }
+        log.info "KneadData MD5: reused ${hits}, hashed ${results.size() - hits}"
+        def lines = results*.line.sort { a, b -> a.substring(34) <=> b.substring(34) }
         def text = lines.join('\n') + '\n'
         return writeChecksums(text)
     } finally {
@@ -173,6 +224,8 @@ workflow KNEADDATA_CHECKSUMS {
             // Same empty file the distributed stubs publish.
             checksums = fastqs.collect().map { writeChecksums('') }
         } else {
+            def index = workflow.launchDir.resolve(".nextflow/form-md5/v1-${workflow.sessionId}.json")
+            def previous = workflow.resume ? loadChecksumIndex(index) : [:]
             def threads = params.kneaddata_checksum_threads as int
             def pool = java.util.concurrent.Executors.newFixedThreadPool(threads, { Runnable r ->
                 def t = new Thread(r, 'kneaddata-md5')
@@ -182,11 +235,11 @@ workflow KNEADDATA_CHECKSUMS {
             // Start hashing each sample as KneadData finishes it.
             checksums = fastqs
                 .flatMap { sample, files ->
-                    files.collect { f -> [name: f.name, future: pool.submit({ -> md5Line(f) } as java.util.concurrent.Callable)] }
+                    files.collect { f -> [name: f.name, future: pool.submit({ -> checksumEntry(f, previous) } as java.util.concurrent.Callable)] }
                 }
                 .toList()
                 .filter { it }
-                .map { jobs -> publishChecksums(jobs, pool) }
+                .map { jobs -> publishChecksums(jobs, pool, index) }
         }
     } else {
         kneaddata_md5(fastqs)

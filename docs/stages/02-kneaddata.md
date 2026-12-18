@@ -82,9 +82,18 @@ When resuming in head mode, keep these differences in mind.
 - Head mode replaces a local manifest atomically. It reuses an identical
   remote manifest and stops if the remote contents differ. Choose a fresh
   output directory when adding recovered samples to a remote run.
-- It has no task, so it is not cached. Every run, including `-resume`,
-  reads and hashes every published FASTQ again. The work is network reads
-  on the head, not worker time.
+- On the first head run, FORM hashes every selected FASTQ and saves a
+  private index under `.nextflow/form-md5/` in the launch directory.
+  Keep that directory and resume the same session. On DNAnexus, set
+  `preserve_cache=true` and pass the session ID as `resume` on the next run.
+  The DNAnexus Nextflow launcher includes this index in its cache archive.
+- Head mode reuses an MD5 only for the same DNAnexus file ID or matching
+  local Unix file identity, size and change timestamps. It regenerates the
+  sorted manifest from the current file list. New or replaced files are
+  hashed, and removed samples are omitted. Missing or invalid indexes and
+  unsupported filesystems fall back to reading the FASTQs. The log reports
+  how many files were reused and hashed. Start a fresh session to force
+  verification of every byte.
 - Switching modes does not change the KneadData task hashes, so
   `-resume` still reuses KneadData. Moving from head to distributed starts
   the per-sample hashing tasks fresh.

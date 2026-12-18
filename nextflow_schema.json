@@ -30,7 +30,7 @@
         "kneaddata_checksum_mode": {
           "type": "string",
           "enum": ["distributed", "head"],
-          "description": "Where checksums.md5 is computed: distributed (default; one cached task per sample) or head (the Nextflow head streams the FASTQs; not cached)."
+          "description": "Where checksums.md5 is computed: distributed (default; one cached task per sample) or head (the Nextflow head streams files and reuses unchanged digests on resume)."
         },
         "kneaddata_checksum_threads": {
           "type": "integer",
