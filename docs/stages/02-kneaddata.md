@@ -51,16 +51,18 @@ Preserve MEDI's original relative abundance when adding the denominators.
 
 FORM checks each sample's KneadData log as soon as QC finishes. One surviving
 read, even an orphan, is enough to continue to MetaPhlAn and downstream
-profiling. This check runs on the Nextflow head and adds no per-sample jobs.
+profiling. The Nextflow head reads up to four logs concurrently and submits
+no per-sample jobs for this check. A resume reads the logs again.
 It applies only when QC and taxonomic profiling are enabled together and
 the run continues past QC.
 
-FORM requires one final count for each paired-end output (`pair1`, `pair2`,
-`orphan1`, `orphan2`) or one `single` count for single-end data. Missing
-or duplicate logs, unexpected labels and invalid or incomplete counts stop
-the run. Only confirmed zeros qualify for exclusion.
+FORM requires final counts for both mates (`pair1`, `pair2`) or `single`.
+A positive count proves at least one read survived, even if an orphan count
+is absent. To exclude a paired sample, both mate counts and both orphan
+counts (`orphan1`, `orphan2`) must be explicitly zero. Missing or duplicate
+logs, ambiguous zeros, unexpected labels and invalid counts stop the run.
 
-One summary task writes `kneaddata/no_reads_after_qc.tsv` under the output
+One summary task writes `kneaddata/zero_reads_after_qc.tsv` under the output
 directory. It lists excluded samples in sample order with columns `sample`,
 `library` and `final_counts`. If every sample has reads, the file contains
 only the header.

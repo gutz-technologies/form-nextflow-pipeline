@@ -16,7 +16,7 @@
 +    read_counts_ch     = Channel.empty()
 +    metaphlan_merged_ch = Channel.empty()
 +    humann_merged_ch    = Channel.empty()
-+    no_reads_report_ch  = Channel.empty()
++    zero_reads_report_ch  = Channel.empty()
 
      // ── Build input channel ────────────────────────────────────────────────
      // Discovery and samplesheet modes emit the same canonical read channel.
@@ -38,7 +38,7 @@
 +        if (params.run_qc && !params.stop_after_qc && params.run_taxonomic_profiling) {
 +            QC_READ_GATE(cleaned, QUALITY_CONTROL.out.logs)
 +            profiling_reads = QC_READ_GATE.out.reads
-+            no_reads_report_ch = QC_READ_GATE.out.report
++            zero_reads_report_ch = QC_READ_GATE.out.report
 +        }
 +
          // ── Taxonomic profiling (MetaPhlAn) ───────────────────────────────────
@@ -78,5 +78,5 @@
 +    metaphlan_merged = metaphlan_merged_ch // [database context, merged_metaphlan_profiles.tsv]
 +    humann_merged    = humann_merged_ch    // [database context, merged_<feature>_<version>.tsv], one per table
 +    // FORM: samples left out of profiling for having no reads after QC (empty when the gate does not run)
-+    no_reads_after_qc = no_reads_report_ch // no_reads_after_qc.tsv
++    zero_reads_after_qc = zero_reads_report_ch // zero_reads_after_qc.tsv
  }

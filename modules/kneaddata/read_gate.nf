@@ -10,14 +10,13 @@ nextflow.enable.dsl=2
 // cohort. Callers keep the ungated cleaned channel for everything else.
 //
 // The counts are the "final" READ COUNT lines KneadData writes:
-//   paired-end: final pair1, pair2, orphan1, orphan2 (all four required)
+//   paired-end: final pair1, pair2, orphan1, orphan2 (all four required to exclude)
 //   single-end: final single
 // A sample is kept if any of them is positive, so orphan-only samples are kept.
-// There is no other threshold. A log with a missing, duplicate, unknown or
-// non-count value stops the run.
+// Both mate counts are required. A missing orphan count is safe only if
+// another count proves at least one read survived.
 
-// [label: count] from one KneadData log; stops the run unless every expected
-// "final" count appears exactly once as a non-negative whole number.
+// Read the final non-negative whole counts from one log.
 def kneaddataFinalCounts(String sample, boolean pairedEnd, logFile) {
     def expected = pairedEnd ? ['pair1', 'pair2', 'orphan1', 'orphan2'] : ['single']
     def where = "KneadData log for sample ${sample} (${logFile})"
@@ -38,15 +37,18 @@ def kneaddataFinalCounts(String sample, boolean pairedEnd, logFile) {
         counts[label] = new BigInteger(value.tokenize('.')[0])
     }
     def missing = expected.findAll { !counts.containsKey(it) }
+    // Some logs omit orphan fields. Never infer zero from an absent count.
+    if (counts.values().any { it > 0 })
+        missing.removeAll(['orphan1', 'orphan2'])
     if (missing)
         error "ERROR: ${where} has no 'final ${missing.join("', 'final ")}' count"
-    return expected.collectEntries { [(it): counts[it]] }
+    return expected.findAll { counts.containsKey(it) }.collectEntries { [(it): counts[it]] }
 }
 
 // One row per sample that was not profiled. Sorted by the caller, so the file
 // is the same for any task completion order. Header-only when none.
-process no_reads_after_qc_report {
-    tag 'no_reads_after_qc'
+process zero_reads_after_qc_report {
+    tag 'zero_reads_after_qc'
     cpus 1
     memory '1 GB'
     publishDir path: { "${params.outdir}/kneaddata" }, mode: 'copy', overwrite: true
@@ -55,13 +57,13 @@ process no_reads_after_qc_report {
     val rows
 
     output:
-    path 'no_reads_after_qc.tsv', emit: report
+    path 'zero_reads_after_qc.tsv', emit: report
 
     script:
     def quote = { String s -> "'" + s.replace("'", "'\\''") + "'" }
     def lines = ["sample\tlibrary\tfinal_counts"] + rows
     """
-    printf '%s\\n' ${lines.collect { quote(it) }.join(' ')} > no_reads_after_qc.tsv
+    printf '%s\\n' ${lines.collect { quote(it) }.join(' ')} > zero_reads_after_qc.tsv
     """
 }
 
@@ -71,16 +73,24 @@ workflow QC_READ_GATE {
     logs   // [ sample, kneaddata.log ], one per sample (QUALITY_CONTROL.out.logs)
 
     main:
-    checked = reads
+    matched = reads
         .map { meta, r -> tuple(meta.id.toString(), meta, r) }
         .join(logs.map { s, l -> tuple(s.toString(), l) }, failOnMismatch: true, failOnDuplicate: true)
-        .map { sample, meta, r, l -> tuple(meta, r, kneaddataFinalCounts(sample, meta.paired_end as boolean, l)) }
+
+    // A map reads one remote log at a time. Bound parallel I/O on the head
+    // without creating a worker per sample or waiting for the cohort.
+    def concurrency = 4
+    def lanes = (0..<concurrency).collect { lane ->
+        matched.filter { sample, meta, r, l -> Math.floorMod(sample.hashCode(), concurrency) == lane }
+            .map { sample, meta, r, l -> tuple(meta, r, kneaddataFinalCounts(sample, meta.paired_end as boolean, l)) }
+    }
+    checked = Channel.empty().mix(*lanes)
         .branch { meta, r, counts ->
             kept: counts.values().any { it > 0 }
             empty: true
         }
 
-    no_reads_after_qc_report(
+    zero_reads_after_qc_report(
         checked.empty
             .map { meta, r, counts ->
                 [meta.id.toString(), meta.paired_end ? 'paired' : 'single',
@@ -91,5 +101,5 @@ workflow QC_READ_GATE {
 
     emit:
     reads  = checked.kept.map { meta, r, counts -> tuple(meta, r) }  // same tuples, unchanged
-    report = no_reads_after_qc_report.out.report                    // <outdir>/kneaddata/no_reads_after_qc.tsv
+    report = zero_reads_after_qc_report.out.report                    // <outdir>/kneaddata/zero_reads_after_qc.tsv
 }

@@ -58,7 +58,9 @@ def checkParser(dir) {
     expectError('NA count')           { counts('na', true, kdLog(dir, 'na', paired('NA', '0.0', '0.0', '0.0'))) }
     expectError('negative count')     { counts('neg', false, kdLog(dir, 'neg', [single: '-1.0'])) }
     expectError('fractional count')   { counts('frac', false, kdLog(dir, 'frac', [single: '1.5'])) }
-    expectError('missing orphan2')    { counts('miss', true, kdLog(dir, 'miss', [pair1: '1', pair2: '1', orphan1: '0'])) }
+    assert counts('short', true, kdLog(dir, 'short', [pair1: '1', pair2: '1'])) == [pair1: 1, pair2: 1]
+    expectError('missing orphan2')    { counts('miss', true, kdLog(dir, 'miss', [pair1: '0', pair2: '0', orphan1: '0'])) }
+    expectError('missing mate')       { counts('mate', true, kdLog(dir, 'mate', [pair1: '1', orphan1: '1'])) }
     expectError('no final counts')    { counts('none', false, kdLog(dir, 'none', [:])) }
     expectError('duplicate pair1')    { counts('dup', true, kdLog(dir, 'dup', paired('1', '1', '0', '0'), [kdLine('pair1', '0.0')])) }
     expectError('pair label in SE')   { counts('sepair', false, kdLog(dir, 'sepair', [single: '1', pair1: '1'])) }

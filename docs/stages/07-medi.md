@@ -108,9 +108,8 @@ can be `NaN`. Every count is a whole number.
 
 ### Expected samples
 
-- **Full run, `--medi_input humann`.** The expected samples are those that
-  reached profiling, taken from the KneadData output. If HUMAnN wrote no
-  nucleotide-unaligned FASTA for a sample, MEDI records it as `no_input` and
+- **Full run, `--medi_input humann`.** The roster includes all cleaned samples.
+  If profiling was skipped after QC or HUMAnN produced no unaligned FASTA, MEDI records it as `no_input` and
   logs a warning that lists those samples. MEDI never classifies that
   sample's cleaned reads instead. KneadData counts are added from the run's
   own read-count table.
