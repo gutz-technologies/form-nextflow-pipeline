@@ -62,9 +62,8 @@ workflow FORM {
     if (params.run_medi && !params.check_inputs_only) {
         // humann: HUMAnN's nucleotide-unaligned reads (a small FASTA, but MEDI
         // waits for HUMAnN). kneaddata: the full cleaned reads, straight after QC.
-        // Every sample that reached profiling is expected; one HUMAnN wrote no
-        // unaligned FASTA for goes to MEDI as [sample, []] (no input), never
-        // with its cleaned reads instead.
+        // Include all QC samples in the roster. If profiling was skipped or
+        // HUMAnN produced no unaligned FASTA, pass [sample, []] to MEDI.
         medi_reads = params.medi_input == 'kneaddata'
             ? MGX.out.cleaned.map { meta, r -> tuple(meta.id.toString(), r) }
             : MEDI_EXPECTED(MGX.out.cleaned, MGX.out.unaligned_reads)

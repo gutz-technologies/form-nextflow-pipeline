@@ -31,7 +31,7 @@ workflow MEDI {
     // input follows --medi_input.
     def input_label = (!params.medi_reads && params.medi_input == 'kneaddata') ? 'cleaned_reads' : 'unaligned_reads'
     def no_input_note = params.medi_reads ? 'in --medi_roster; no reads in --medi_reads'
-        : params.medi_input == 'kneaddata' ? 'no cleaned reads' : 'HUMAnN wrote no nucleotide-unaligned FASTA'
+        : params.medi_input == 'kneaddata' ? 'no cleaned reads' : 'no nucleotide-unaligned FASTA available'
 
     expected = reads.map { sample, r -> tuple(sample.toString(), has_reads(r) ? r : []) }
     with_input = expected.filter { _sample, r -> has_reads(r) }
@@ -88,13 +88,13 @@ workflow MEDI {
     qc_report = qc
 }
 
-// MEDI's input in a full run with --medi_input humann: every sample that
-// reached profiling, with HUMAnN's nucleotide-unaligned FASTA when HUMAnN
+// MEDI's input in a full run with --medi_input humann: every sample in
+// the cleaned channel, with HUMAnN's nucleotide-unaligned FASTA when HUMAnN
 // wrote one and [] (no input) when it did not. Cleaned reads are never used
 // in place of a missing FASTA.
 workflow MEDI_EXPECTED {
     take:
-    cleaned    // Channel: [meta, reads], one per sample that reached profiling
+    cleaned    // Channel: [meta, reads], includes samples with zero reads after QC
     unaligned  // Channel: [db, sample, bowtie2_unaligned.fa]
 
     main:
