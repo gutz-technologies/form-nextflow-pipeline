@@ -1,0 +1,19 @@
+name: PR checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  pr-checks:
+    # After the gutz-os pull request merges, change the ref below to @main.
+    uses: gutz-technologies/gutz-os/.github/workflows/pr-checks.yml@cursor/pr-checks-reusable-b77f
+    with:
+      package_path: dnanexus
+      python_version: "3.11"
+      install_command: python -m pip install --upgrade pip
+      test_command: python -m coverage run --source=dnanexus tests/check_form_version_lock.py && python -m coverage run -a --source=dnanexus tests/check_cache_snapshot.py && python -m coverage xml -o coverage.xml
