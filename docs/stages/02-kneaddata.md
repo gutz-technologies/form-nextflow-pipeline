@@ -58,9 +58,59 @@ The file names are relative to the `kneaddata` directory.
 Nextflow does not put the concatenated FASTQ in this directory.
 `checksums.md5` does not list that file.
 
-Each sample's files are hashed in their own small task, and a final task
-merges the lines, so no single task stages the whole cohort's reads.
+By default (`--kneaddata_checksum_mode distributed`), each sample's files are
+hashed in their own small task, and a final task merges the lines, so no
+single task stages the whole cohort's reads.
 `FORM.out.checksums` carries this file.
+
+### Head mode (opt-in)
+
+`--kneaddata_checksum_mode head` hashes the same files on the Nextflow head
+instead. The head reads local files with Java NIO and pipes DNAnexus files
+from `dx cat` by immutable file ID. The head needs the DNAnexus CLI for
+`dx://` inputs. `--kneaddata_checksum_threads`
+(default 8, 1 to 32) sets how many files it reads at once. Hashing starts as
+each sample leaves KneadData. The file list, line format, sort order,
+published path and `FORM.out.checksums` are the same as in distributed mode.
+
+A ten-sample DNAnexus prototype matched all 40 distributed checksums in
+88.1 s with one thread, 24.4 s with four and 13.4 s with eight. The prototype
+assigned a sample to each thread. This implementation schedules individual
+files, so benchmark it on your workload.
+
+When resuming in head mode, keep these differences in mind.
+
+- Head mode replaces a local manifest atomically. It reuses an identical
+  remote manifest. If a remote `checksums.md5` already exists with different
+  contents, FORM preserves it, publishes `checksums.<sha256>.md5` in the
+  same folder and logs the new path. Use the emitted `FORM.out.checksums`
+  path for the current run. Choose a fresh output folder if downstream tools
+  always read the literal name `checksums.md5`.
+- On the first head run, FORM hashes every selected FASTQ and saves a
+  per-session index under `.nextflow/form-md5/` in the launch directory.
+  Keep that directory and resume the same session. On DNAnexus, set
+  `preserve_cache=true` and pass the session ID as `resume` on the next run.
+  The DNAnexus Nextflow launcher includes this index in its cache archive.
+  Each successful hash is recorded immediately. Completed entries survive
+  an interrupted run if the launcher saves that archive. Terminating a head
+  before the archive upload can lose the latest entries.
+- Head mode reuses an MD5 only for the same DNAnexus file ID or matching
+  local Unix file identity, size and change timestamps. It regenerates the
+  sorted manifest from the current file list. New or replaced files are
+  hashed, and removed samples are omitted. Entries with invalid integrity
+  checks are skipped. Missing entries and unsupported filesystems fall
+  back to reading the FASTQs. The log reports
+  how many files were reused and hashed. Start a fresh session to force
+  verification of every byte.
+- Switching modes does not change the KneadData task hashes, so
+  `-resume` still reuses KneadData. Moving from head to distributed starts
+  the per-sample hashing tasks fresh.
+- A DNAnexus `-GET-ENV` config pass hashes nothing. A `-stub-run` publishes
+  an empty `checksums.md5`, as the distributed stubs do.
+
+Distributed mode stays the default and the fallback; use it if the head
+is short on network or memory headroom.
+
 The channel is empty with `--run_qc false`.
 The channel is empty with `--check_inputs_only true`.
 

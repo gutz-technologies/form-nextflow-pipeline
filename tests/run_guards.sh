@@ -28,6 +28,9 @@ expect "FORM runs the mgx workflow only"          "${base[@]}" --workflow mtx
 expect "--readsdir or --samplesheet is required"                   --outdir out --medi_db /d --medi_food_matches /d --medi_food_contents /d
 expect "give --readsdir or --samplesheet, not both" "${base[@]}" --samplesheet "$root/README.md"
 expect "--check_inputs_only true needs"           "${base[@]}" --check_inputs_only true --check_inputs false
+expect "--kneaddata_checksum_mode must be distributed or head" "${base[@]}" --kneaddata_checksum_mode local
+expect "--kneaddata_checksum_threads must be an integer from 1 to 32" "${base[@]}" --kneaddata_checksum_threads 0
+expect "--kneaddata_checksum_threads must be an integer from 1 to 32" "${base[@]}" --kneaddata_checksum_threads 33
 expect "medi_input must be humann or kneaddata"   "${base[@]}" --medi_input bogus
 expect "medi_input kneaddata requires run_qc"     "${base[@]}" --medi_input kneaddata --run_qc false
 expect "medi_input humann requires run_functional_profiling" "${base[@]}" --run_functional_profiling false

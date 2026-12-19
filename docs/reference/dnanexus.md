@@ -11,11 +11,13 @@ and reference downloads for DNAnexus. For local runs, see the
 | `readsdir` | Folder containing the reads, such as `dx://project-id:/inputs/reads` |
 | Run YAML | File supplied through the platform's built-in `nextflow_params_file` input |
 
-FORM's root `nextflow_schema.json` exposes only `readsdir`. The YAML input is
+FORM's root `nextflow_schema.json` exposes `readsdir`, `samplesheet`, and the
+optional `kneaddata_checksum_mode` and `kneaddata_checksum_threads`
+([head mode](../stages/02-kneaddata.md#head-mode-opt-in)). The last two have
+no schema default, so leaving them unset keeps the run YAML's value. The YAML input is
 provided by DNAnexus itself; it is not a duplicate pipeline parameter in the
 schema. Tool switches, database selection, containers, and resource overrides
-belong in the YAML or bundled defaults. The schema does not expose a samplesheet
-input. DNAnexus may also present its own execution controls, such as cache/resume
+belong in the YAML or bundled defaults. DNAnexus may also present its own execution controls, such as cache/resume
 and destination settings.
 
 The [samplesheet builder](../stages/01-samplesheet.md) is the planned first FORM

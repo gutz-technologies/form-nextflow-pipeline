@@ -8,6 +8,7 @@ nextflow.enable.dsl = 2
 // tests/bin/kneaddata_checksums.sh points at the repository script.
 //
 //   nextflow run tests/kneaddata_checksums.nf -c tests/stub.config --outdir <dir>
+//     [--kneaddata_checksum_mode head --kneaddata_checksum_threads N]
 
 include { KNEADDATA_CHECKSUMS } from '../modules/kneaddata/checksums.nf'
 
@@ -51,11 +52,14 @@ process fake_single_kneaddata {
     """
 }
 
+params.empty_fixture = false
+
 workflow {
     paired = fake_paired_kneaddata(Channel.of('sampleB', 'sampleA'))
         .map { sample, reads -> [ [id: sample, paired_end: true], reads ] }
     single = fake_single_kneaddata(Channel.of('sampleC'))
         .map { sample, reads -> [ [id: sample, paired_end: false], reads ] }
 
-    KNEADDATA_CHECKSUMS(paired.mix(single))
+    KNEADDATA_CHECKSUMS(params.empty_fixture ? Channel.empty() : paired.mix(single))
+    KNEADDATA_CHECKSUMS.out.checksums.view { "emitted ${it.name}" }
 }
