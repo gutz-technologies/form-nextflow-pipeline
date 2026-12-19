@@ -1,6 +1,14 @@
 --- a/workflows/mgx.nf
 +++ b/workflows/mgx.nf
-@@ -20,6 +20,10 @@
+@@ -13,13 +13,19 @@
+ include { REPORTING }            from '../subworkflows/reporting.nf'
+ include { merge_pairs }          from '../modules/utils/merge_pairs/main.nf'
+ include { intentional_stop_after_qc } from '../modules/utils/stop_after_qc/main.nf'
++include { QC_READ_GATE }         from '../modules/kneaddata/read_gate.nf'
+
+ // Whole Metagenome Shotgun (MGX) workflow
+ workflow MGX {
+
      main:
      def no_file = file("${projectDir}/assets/NO_FILE")
      unaligned_reads_ch = Channel.empty()
@@ -8,36 +16,59 @@
 +    read_counts_ch     = Channel.empty()
 +    metaphlan_merged_ch = Channel.empty()
 +    humann_merged_ch    = Channel.empty()
- 
++    no_reads_report_ch  = Channel.empty()
+
      // ── Build input channel ────────────────────────────────────────────────
      // Discovery and samplesheet modes emit the same canonical read channel.
-@@ -37,6 +41,7 @@
+@@ -37,6 +43,7 @@
          if (params.run_qc) {
              QUALITY_CONTROL(read_ch, [params.host_genome], '')
              cleaned = QUALITY_CONTROL.out.reads
 +            read_counts_ch = QUALITY_CONTROL.out.read_counts
- 
+
              // Enabled only by an explicit bring-up profile/parameter. The input is
              // the all-sample aggregate, so the intentional failure cannot happen
-@@ -59,6 +64,7 @@
+@@ -56,9 +63,19 @@
+             cleaned = merged_pairs.mix( read_ch.filter { meta, r -> !meta.paired_end } )
+         }
+
++        // FORM: profiling gets only samples with reads left after QC (see
++        // modules/kneaddata/read_gate.nf); cleaned stays whole for checksums and MEDI.
++        profiling_reads = cleaned
++        if (params.run_qc && !params.stop_after_qc && params.run_taxonomic_profiling) {
++            QC_READ_GATE(cleaned, QUALITY_CONTROL.out.logs)
++            profiling_reads = QC_READ_GATE.out.reads
++            no_reads_report_ch = QC_READ_GATE.out.report
++        }
++
          // ── Taxonomic profiling (MetaPhlAn) ───────────────────────────────────
          if (!params.stop_after_qc && params.run_taxonomic_profiling) {
-             TAXONOMIC_PROFILING(cleaned, '')
+-            TAXONOMIC_PROFILING(cleaned, '')
++            TAXONOMIC_PROFILING(profiling_reads, '')
 +            metaphlan_merged_ch = TAXONOMIC_PROFILING.out.merged
          }
- 
+
          // Functional, viral and strain profiling all consume MetaPhlAn output, so
-@@ -79,6 +85,7 @@
+@@ -77,13 +94,14 @@
+
+         // ── Functional profiling (HUMAnN) ─────────────────────────────────────
          if (!params.stop_after_qc && params.run_functional_profiling) {
-             FUNCTIONAL_PROFILING(cleaned, TAXONOMIC_PROFILING.out.profile, '')
+-            FUNCTIONAL_PROFILING(cleaned, TAXONOMIC_PROFILING.out.profile, '')
++            FUNCTIONAL_PROFILING(profiling_reads, TAXONOMIC_PROFILING.out.profile, '')
              unaligned_reads_ch = FUNCTIONAL_PROFILING.out.unaligned_reads
 +            humann_merged_ch = FUNCTIONAL_PROFILING.out.merged_tables
          }
- 
+
          // ── Viral profiling (BAQLaVa) ──────────────────────────────────────────
-@@ -114,5 +121,11 @@
+         if (!params.stop_after_qc && params.run_viral_profiling) {
+-            VIRAL_PROFILING(cleaned, TAXONOMIC_PROFILING.out.profile)
++            VIRAL_PROFILING(profiling_reads, TAXONOMIC_PROFILING.out.profile)
+         }
+
+         // ── Strain profiling (StrainPhlAn) ────────────────────────────────────
+@@ -114,5 +132,13 @@
      }
- 
+
      emit:
 +    // cleaned and read_counts are FORM's additions; each is empty when its step does not run.
 +    cleaned         = cleaned            // [meta, reads] after QC, or merged raw pairs with --run_qc false
@@ -46,4 +77,6 @@
 +    // FORM: merged tables for one BIOM per table (empty when the step does not run)
 +    metaphlan_merged = metaphlan_merged_ch // [database context, merged_metaphlan_profiles.tsv]
 +    humann_merged    = humann_merged_ch    // [database context, merged_<feature>_<version>.tsv], one per table
++    // FORM: samples left out of profiling for having no reads after QC (empty when the gate does not run)
++    no_reads_after_qc = no_reads_report_ch // no_reads_after_qc.tsv
  }

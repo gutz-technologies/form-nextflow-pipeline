@@ -111,5 +111,8 @@ jobs:
       - name: KneadData checksum file
         run: tests/check_kneaddata_checksums.sh
 
+      - name: Samples with no reads after QC skip profiling (synthetic logs)
+        run: bash tests/check_qc_read_gate.sh
+
       - name: MetaPhlAn publishes .sam.bz2, not the raw .sam
         run: tests/check_metaphlan_publish.sh

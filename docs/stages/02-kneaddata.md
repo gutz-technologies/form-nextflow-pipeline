@@ -47,6 +47,33 @@ have nonzero KneadData counts. Keep these counts separate from MEDI's
 `total_reads`, `total_raw_reads`, `bacteria_reads` and `human_reads`.
 Preserve MEDI's original relative abundance when adding the denominators.
 
+## Samples with no reads after QC
+
+FORM checks each sample's KneadData log as soon as QC finishes. One surviving
+read, even an orphan, is enough to continue to MetaPhlAn and downstream
+profiling. This check runs on the Nextflow head and adds no per-sample jobs.
+It applies only when QC and taxonomic profiling are enabled together and
+the run continues past QC.
+
+FORM requires one final count for each paired-end output (`pair1`, `pair2`,
+`orphan1`, `orphan2`) or one `single` count for single-end data. Missing
+or duplicate logs, unexpected labels and invalid or incomplete counts stop
+the run. Only confirmed zeros qualify for exclusion.
+
+One summary task writes `kneaddata/no_reads_after_qc.tsv` under the output
+directory. It lists excluded samples in sample order with columns `sample`,
+`library` and `final_counts`. If every sample has reads, the file contains
+only the header.
+
+Excluded samples retain their QC counts and checksums. They have no profile,
+so treat their absence from merged profiles as missing data. The MEDI roster
+is unchanged. With `medi_input: humann` these samples have no unaligned input.
+With `medi_input: kneaddata`, MEDI still receives the cleaned files directly.
+
+If every sample is empty, the report lists all samples and no per-sample
+profiling tasks run. Stages requiring a merged table, such as GBM, may
+still fail because their inputs are absent.
+
 ## Check the published FASTQ files
 
 Each run that executes KneadData writes one `checksums.md5` file.
