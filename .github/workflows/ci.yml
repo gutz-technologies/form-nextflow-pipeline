@@ -33,6 +33,9 @@ jobs:
       - name: FORM's MGX copy matches the submodule
         run: tests/check_form_mgx.sh
 
+      - name: HUMAnN merge selection and task reuse
+        run: tests/check_humann_merge_selection.sh
+
       - name: FORM versions match the approved lock
         run: python3 tests/check_form_version_lock.py
 
