@@ -1,0 +1,28 @@
+--- a/subworkflows/functional_profiling.nf
++++ b/subworkflows/functional_profiling.nf
+@@ -39,6 +39,17 @@
+     if (mappings.collect { it.output_label }.unique(false).size() != mappings.size())
+         error 'humann_regroups output_label values must be unique'
+     if (!params.run_humann_regroup) mappings = []
++    // Selection is applied only to the merge stream, never to HUMAnN's inputs.
++    def selected = params.form_humann_merge_tables
++    if (params.run_humann_merge && selected != null) {
++        def labels = ['genefamilies', 'pathabundance'] + mappings.collect { it.output_label }
++        def allowed = labels + labels.collect { it + '_relab' }
++        if (!(selected instanceof List) || !selected || selected.unique(false).size() != selected.size() ||
++            selected.any { !(it in allowed) })
++            error "form_humann_merge_tables requires a nonempty list of distinct labels from ${allowed}"
++        if (params.run_gbm && !selected.contains('kos'))
++            error "run_gbm requires kos in form_humann_merge_tables"
++    }
+     def no_mapping = file("${projectDir}/assets/NO_FILE")
+     // Stage external mapping files once per profiling task, with independent
+     // numbered directories so equal basenames in different roots cannot collide.
+@@ -92,6 +103,7 @@
+     // A cohort-wide barrier is necessary for merging, but each feature type
+     // does not need its own worker/image initialization.
+     cohort_tables = tagged.mix(relab_ch.map { db, s, feature, f -> tuple(db, s, "${feature}_relab".toString(), f) })
++        .filter { db, sample, feature, f -> !params.run_humann_merge || selected == null || feature in selected }
+         .map { db, sample, feature, f -> tuple(db, [sample: sample, feature: feature], f) }
+         .groupTuple()
+     joined = humann_join(cohort_tables, subdir)

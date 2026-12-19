@@ -7,6 +7,28 @@ Its retained **nucleotide-unaligned** reads supply FORM's default MEDI branch.
 **State:** imported through bioBakery; the optional read-export interface is
 being updated upstream.
 
+## Select cohort tables per run
+
+By default, FORM joins every HUMAnN feature table. Set
+`run_humann_merge: false` to keep only per-sample outputs from HUMAnN.
+To join just KO and EC, supply exact output labels in the run YAML.
+
+```yaml
+run_humann_merge: true
+form_humann_merge_tables: [kos, ecs]
+```
+
+Select labels from the active regroup mappings, `genefamilies` or
+`pathabundance`. Each relative-abundance table needs its own label
+such as `kos_relab`. GBM requires `kos`. Only selected merges can feed
+HUMAnN BIOM conversion. The separate `bioms_skip` setting only controls
+conversion after the join.
+
+Selection happens after the per-sample tasks. Keep the same regroup
+mappings, task resources, inputs, packaged paths and session when
+resuming. Use a fresh output directory to avoid stale merged tables
+from earlier runs. Confirm cache hits before scaling up.
+
 ## Software and major dependencies
 
 | Component | Installed version | Role |
