@@ -33,6 +33,7 @@ nav = [
     { "Writing and publishing docs" = "development/documentation.md" },
     { "Design history" = "specs/index.md" },
     { "0001: bioBakery dependency and MEDI" = "specs/0001-biobakery-dependency-and-medi.md" },
+    { "0002: BIOM deposit paths" = "specs/0002-biom-deposit-paths.md" },
   ] },
 ]
 
