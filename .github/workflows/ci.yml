@@ -33,8 +33,8 @@ jobs:
       - name: FORM's MGX copy matches the submodule
         run: tests/check_form_mgx.sh
 
-      - name: HUMAnN merge selection and task reuse
-        run: tests/check_humann_merge_selection.sh
+      - name: HUMAnN selective join and task reuse (mock tools)
+        run: bash tests/check_humann_merge_selection.sh
 
       - name: FORM versions match the approved lock
         run: python3 tests/check_form_version_lock.py
@@ -63,6 +63,8 @@ jobs:
           nextflow run . -preview $common --run_medi false
           printf "params.humann_regroups = [[output_label: 'kos', groups: 'uniref90_ko']]\n" > kos.config
           nextflow run . -preview $common -c kos.config --run_gbm true --gbm_jar /x --gbm_definitions /x
+          printf 'run_humann_merge: false\nform_humann_merge_tables: [kos]\nrun_vis: false\nrun_stats: false\n' > select.yaml
+          nextflow run . -preview $common -c kos.config -params-file select.yaml --run_gbm true --gbm_jar /x --gbm_definitions /x
 
       - name: Input check only (real tasks, needs python only)
         run: nextflow run . --readsdir biobakery/tests/data/rawfastq --check_inputs_only true --run_medi false --outdir check

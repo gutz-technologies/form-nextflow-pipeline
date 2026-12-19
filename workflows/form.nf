@@ -6,6 +6,7 @@ include { MEDI; MEDI_EXPECTED } from '../subworkflows/medi.nf'
 include { KNEADDATA_CHECKSUMS } from '../modules/kneaddata/checksums.nf'
 include { gbm_omixer_rpm } from '../modules/gbm/omixer_rpm/main.nf'
 include { form_bioms } from '../modules/bioms/main.nf'
+include { HUMANN_SELECT_MERGE } from '../subworkflows/humann_select_merge.nf'
 
 // bioBakery MGX, then MEDI on the reads MGX hands back. form_mgx.nf is
 // bioBakery's mgx.nf plus FORM's extra emits; see tests/check_form_mgx.sh.
@@ -13,6 +14,17 @@ workflow FORM {
 
     main:
     MGX()
+
+    // ── HUMAnN merged tables ──────────────────────────────────────────────
+    // Default: bioBakery's own join of every table (run_humann_merge true).
+    // form_humann_merge_tables (with run_humann_merge false, checked in
+    // main.nf) joins only the listed tables from the per-sample outputs.
+    humann_merged = MGX.out.humann_merged
+    if (params.form_humann_merge_tables != null && !params.check_inputs_only && !params.stop_after_qc) {
+        HUMANN_SELECT_MERGE(MGX.out.humann_genefamilies, MGX.out.humann_pathabundance,
+                            MGX.out.humann_regrouped, params.form_humann_merge_tables)
+        humann_merged = HUMANN_SELECT_MERGE.out.merged
+    }
 
     // ── KneadData minimum versions ────────────────────────────────────────
     // bioBakery's KneadData tasks report `kneaddata --version` and
@@ -48,7 +60,7 @@ workflow FORM {
         def skip = (params.bioms_skip ?: '').toString().tokenize(',')*.trim()
         def version = params.humann_version
         tables = MGX.out.metaphlan_merged.map { db, f -> f }
-            .mix(MGX.out.humann_merged.map { db, f -> f })
+            .mix(humann_merged.map { db, f -> f })
             .filter { f ->
                 def m = f.name =~ /^merged_(.+)_${version}\.tsv$/
                 !(m && m[0][1] in skip)
@@ -73,7 +85,7 @@ workflow FORM {
     // ── Gut-brain modules (GBM) from HUMAnN's merged KO table ──────────────
     if (params.run_gbm && !params.check_inputs_only && !params.stop_after_qc) {
         // humann_join emits both raw and _relab tables. Match only the raw KO file.
-        kos = MGX.out.humann_merged
+        kos = humann_merged
             .filter { db, f -> f.name == "merged_kos_${params.humann_version}.tsv" }
             .ifEmpty { error "ERROR: GBM requested but HUMAnN produced no merged KO table." }
         // Staging fails the task if either file is missing; -preview stays file-free.

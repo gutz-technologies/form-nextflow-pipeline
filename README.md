@@ -272,7 +272,7 @@ The DNAnexus interface has two launch inputs: `readsdir` and
 
 | Param | Default | Description |
 |---|---|---|
-| `--run_gbm` | `false` | Gut-brain modules (omixer-rpm) from HUMAnN's merged KO table; needs a `kos` regroup and merged tables |
+| `--run_gbm` | `false` | Gut-brain modules (omixer-rpm) from HUMAnN's merged KO table; needs a `kos` regroup and merged tables (the full join, or `kos` in `form_humann_merge_tables`; see [HUMAnN](docs/stages/04-humann.md#select-cohort-tables-per-run)) |
 | `--gbm_jar` | *required with GBM* | `omixer-rpm-1.2-all.jar` ([raeslab/omixer-rpm v1.2.0](https://github.com/raeslab/omixer-rpm/releases/tag/v1.2.0)); SHA256 checked in the task |
 | `--gbm_definitions` | *required with GBM* | `GBM.inputfile.txt` (raeslab/GBMs `21a2875d`, LF); SHA256 checked in the task |
 | `--gbm_kos` | `null` | GBM only: run omixer-rpm on an existing `merged_kos_<version>.tsv` and skip MGX and MEDI |

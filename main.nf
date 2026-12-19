@@ -97,6 +97,10 @@ workflow {
         error "ERROR: FORM requires MetaPhlAn index ${params.form_metaphlan_index}; " +
               "got ${params.metaphlan_index}. Do not use the generic vJun23 default."
 
+    // ── HUMAnN selective merge (subworkflows/humann_select_merge.nf) ────────
+    if (params.form_humann_merge_tables != null)
+        checkHumannMergeTables()
+
     // ── MEDI ──────────────────────────────────────────────────────────────
     if (params.run_medi) {
         if (!(params.medi_input in ['humann', 'kneaddata']))
@@ -127,13 +131,50 @@ workflow {
         if (!params.run_functional_profiling)
             error "ERROR: run_gbm requires run_functional_profiling true."
         checkGbmInputs('run_gbm')
-        if (!params.run_humann_merge)
+        if (params.form_humann_merge_tables != null && !('kos' in params.form_humann_merge_tables))
+            error "ERROR: run_gbm needs the merged KO table; add kos to form_humann_merge_tables."
+        if (params.form_humann_merge_tables == null && !params.run_humann_merge)
             error "ERROR: run_gbm needs HUMAnN's merged tables (run_humann_merge true)."
         if (!params.run_humann_regroup || !(params.humann_regroups ?: []).any { it.output_label == 'kos' })
             error "ERROR: run_gbm needs HUMAnN's 'kos' regroup (humann_regroups with output_label kos)."
     }
 
     FORM()
+}
+
+// form_humann_merge_tables: a YAML list of HUMAnN output labels to join,
+// instead of bioBakery's join of every table. Exactly one join runs, so
+// run_humann_merge must be false. Labels are the active regroup mappings'
+// output_label values, genefamilies and pathabundance.
+def checkHumannMergeTables() {
+    def selected = params.form_humann_merge_tables
+    def regroups = params.run_humann_regroup && params.humann_regroups instanceof List
+        ? params.humann_regroups.findAll { it instanceof Map && it.output_label }.collect { it.output_label.toString() }
+        : []
+    def allowed = ['genefamilies', 'pathabundance'] + regroups
+    if (!(selected instanceof List) || !selected || !selected.every { it instanceof CharSequence })
+        error "ERROR: form_humann_merge_tables must be a nonempty YAML list of labels, e.g. [kos, ecs], " +
+              "set in a -params-file (got ${selected instanceof CharSequence ? "the string '${selected}'" : selected}). " +
+              "Leave it null to join every table."
+    def labels = selected*.toString()
+    if (params.run_humann_merge)
+        error "ERROR: form_humann_merge_tables needs run_humann_merge false; with true, bioBakery also joins every table."
+    if (!params.run_functional_profiling)
+        error "ERROR: form_humann_merge_tables needs run_functional_profiling true."
+    def dup = labels.countBy { it }.findAll { k, v -> v > 1 }.keySet()
+    if (dup)
+        error "ERROR: form_humann_merge_tables lists ${dup.join(', ')} more than once."
+    def relab = labels.findAll { it.endsWith('_relab') }
+    if (relab)
+        error "ERROR: form_humann_merge_tables cannot select ${relab.join(', ')}: bioBakery does not emit per-sample " +
+              "_relab tables. Use run_humann_merge true without form_humann_merge_tables for them."
+    def unknown = labels.findAll { !(it in allowed) }
+    if (unknown)
+        error "ERROR: form_humann_merge_tables has unknown label(s) ${unknown.join(', ')}; choose from ${allowed.join(', ')}."
+    if (params.run_vis || params.run_stats)
+        error "ERROR: form_humann_merge_tables: bioBakery's reports read only its own full HUMAnN join; " +
+              "set run_vis false and run_stats false."
+    log.info "HUMAnN: joining only ${labels.join(', ')} (form_humann_merge_tables)"
 }
 
 def checkGbmInputs(String mode) {
