@@ -3,7 +3,9 @@
 # submodule, plus workflows/form_mgx.patch, with its includes pointed into
 # biobakery/. The patch adds emits FORM reads and upstream MGX lacks:
 # cleaned reads, KneadData's read-count table, and the merged MetaPhlAn and
-# HUMAnN tables (for the BIOM step). It also sends only samples with reads
+# HUMAnN tables (for the BIOM step), and FUNCTIONAL_PROFILING's public
+# per-sample tables (for FORM's optional selective join, which runs outside
+# MGX in subworkflows/humann_select_merge.nf). It also sends only samples with reads
 # left after QC to profiling (modules/kneaddata/read_gate.nf). Regenerate on a bump.
 #
 #   tests/check_form_mgx.sh         fail if form_mgx.nf differs from what it should be

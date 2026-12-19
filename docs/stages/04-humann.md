@@ -7,6 +7,47 @@ Its retained **nucleotide-unaligned** reads supply FORM's default MEDI branch.
 **State:** imported through bioBakery; the optional read-export interface is
 being updated upstream.
 
+## Select cohort tables per run
+
+Choose a merge mode in the run YAML.
+
+| Mode | Settings | Merged tables |
+| --- | --- | --- |
+| Full (default) | `run_humann_merge: true` | bioBakery joins every table, raw and `_relab` |
+| Off | `run_humann_merge: false` | Per-sample outputs only |
+| Selected | `run_humann_merge: false` and `form_humann_merge_tables` | only the listed tables |
+
+```yaml
+run_humann_merge: false
+form_humann_merge_tables: [kos, ecs]
+run_vis: false
+run_stats: false
+```
+
+In selected mode, bioBakery's HUMAnN tasks run unchanged. FORM then
+joins the listed tables from their per-sample outputs
+(`subworkflows/humann_select_merge.nf`). The join is bioBakery's own
+`humann_join` step, run once per database, and it publishes to the same
+`humann/<version>/merged/` folder. The selected tables feed BIOM conversion and the KO table can feed GBM.
+`bioms_skip` still applies to BIOM conversion.
+
+When you supply `form_humann_merge_tables`, FORM checks these conditions before launching tasks.
+
+- Set `run_humann_merge: false` and `run_functional_profiling: true` to run only the selected join.
+- Supply a nonempty YAML list of unique labels. A command-line
+  `--form_humann_merge_tables` is a string, so set the list in a `-params-file`.
+- Choose `genefamilies`, `pathabundance`, or an active regroup's
+  `output_label`, such as `kos` or `ecs`.
+- Use the full join for `_relab` tables. bioBakery saves these per sample but
+  does not expose them as a public output channel for selective joining.
+- Disable `run_vis` and `run_stats`. The reports consume the upstream full join.
+- Include `kos` if `run_gbm` is on.
+
+A run can switch modes on `-resume`. Per-sample HUMAnN tasks are reused if
+the regroup mappings, inputs, resources and checkout path stay the same.
+`tests/check_humann_merge_selection.sh` checks this. Use a new output folder
+when switching modes so merged tables from an earlier run are not left behind.
+
 ## Software and major dependencies
 
 | Component | Installed version | Role |

@@ -1,6 +1,6 @@
 --- a/workflows/mgx.nf
 +++ b/workflows/mgx.nf
-@@ -13,13 +13,19 @@
+@@ -13,13 +13,22 @@
  include { REPORTING }            from '../subworkflows/reporting.nf'
  include { merge_pairs }          from '../modules/utils/merge_pairs/main.nf'
  include { intentional_stop_after_qc } from '../modules/utils/stop_after_qc/main.nf'
@@ -16,6 +16,9 @@
 +    read_counts_ch     = Channel.empty()
 +    metaphlan_merged_ch = Channel.empty()
 +    humann_merged_ch    = Channel.empty()
++    humann_genefamilies_ch  = Channel.empty()
++    humann_pathabundance_ch = Channel.empty()
++    humann_regrouped_ch     = Channel.empty()
 +    zero_reads_report_ch  = Channel.empty()
 
      // ── Build input channel ────────────────────────────────────────────────
@@ -49,7 +52,7 @@
          }
 
          // Functional, viral and strain profiling all consume MetaPhlAn output, so
-@@ -77,13 +94,14 @@
+@@ -77,13 +97,18 @@
 
          // ── Functional profiling (HUMAnN) ─────────────────────────────────────
          if (!params.stop_after_qc && params.run_functional_profiling) {
@@ -57,6 +60,10 @@
 +            FUNCTIONAL_PROFILING(profiling_reads, TAXONOMIC_PROFILING.out.profile, '')
              unaligned_reads_ch = FUNCTIONAL_PROFILING.out.unaligned_reads
 +            humann_merged_ch = FUNCTIONAL_PROFILING.out.merged_tables
++            // FORM: public per-sample tables for an optional selective join (subworkflows/humann_select_merge.nf)
++            humann_genefamilies_ch  = FUNCTIONAL_PROFILING.out.genefamilies
++            humann_pathabundance_ch = FUNCTIONAL_PROFILING.out.pathabundance
++            humann_regrouped_ch     = FUNCTIONAL_PROFILING.out.regrouped
          }
 
          // ── Viral profiling (BAQLaVa) ──────────────────────────────────────────
@@ -66,7 +73,7 @@
          }
 
          // ── Strain profiling (StrainPhlAn) ────────────────────────────────────
-@@ -114,5 +132,13 @@
+@@ -114,5 +139,17 @@
      }
 
      emit:
@@ -77,6 +84,10 @@
 +    // FORM: merged tables for one BIOM per table (empty when the step does not run)
 +    metaphlan_merged = metaphlan_merged_ch // [database context, merged_metaphlan_profiles.tsv]
 +    humann_merged    = humann_merged_ch    // [database context, merged_<feature>_<version>.tsv], one per table
++    // FORM: FUNCTIONAL_PROFILING's public per-sample tables (empty when the step does not run)
++    humann_genefamilies  = humann_genefamilies_ch  // [database context, sample, genefamilies.tsv]
++    humann_pathabundance = humann_pathabundance_ch // [database context, sample, pathabundance.tsv]
++    humann_regrouped     = humann_regrouped_ch     // [database context, sample, regroup mapping, table.tsv]
 +    // FORM: samples left out of profiling for having no reads after QC (empty when the gate does not run)
 +    zero_reads_after_qc = zero_reads_report_ch // zero_reads_after_qc.tsv
  }

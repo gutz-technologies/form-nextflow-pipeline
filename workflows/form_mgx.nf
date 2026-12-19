@@ -27,6 +27,9 @@ workflow MGX {
     read_counts_ch     = Channel.empty()
     metaphlan_merged_ch = Channel.empty()
     humann_merged_ch    = Channel.empty()
+    humann_genefamilies_ch  = Channel.empty()
+    humann_pathabundance_ch = Channel.empty()
+    humann_regrouped_ch     = Channel.empty()
     zero_reads_report_ch  = Channel.empty()
 
     // ── Build input channel ────────────────────────────────────────────────
@@ -99,6 +102,10 @@ workflow MGX {
             FUNCTIONAL_PROFILING(profiling_reads, TAXONOMIC_PROFILING.out.profile, '')
             unaligned_reads_ch = FUNCTIONAL_PROFILING.out.unaligned_reads
             humann_merged_ch = FUNCTIONAL_PROFILING.out.merged_tables
+            // FORM: public per-sample tables for an optional selective join (subworkflows/humann_select_merge.nf)
+            humann_genefamilies_ch  = FUNCTIONAL_PROFILING.out.genefamilies
+            humann_pathabundance_ch = FUNCTIONAL_PROFILING.out.pathabundance
+            humann_regrouped_ch     = FUNCTIONAL_PROFILING.out.regrouped
         }
 
         // ── Viral profiling (BAQLaVa) ──────────────────────────────────────────
@@ -141,6 +148,10 @@ workflow MGX {
     // FORM: merged tables for one BIOM per table (empty when the step does not run)
     metaphlan_merged = metaphlan_merged_ch // [database context, merged_metaphlan_profiles.tsv]
     humann_merged    = humann_merged_ch    // [database context, merged_<feature>_<version>.tsv], one per table
+    // FORM: FUNCTIONAL_PROFILING's public per-sample tables (empty when the step does not run)
+    humann_genefamilies  = humann_genefamilies_ch  // [database context, sample, genefamilies.tsv]
+    humann_pathabundance = humann_pathabundance_ch // [database context, sample, pathabundance.tsv]
+    humann_regrouped     = humann_regrouped_ch     // [database context, sample, regroup mapping, table.tsv]
     // FORM: samples left out of profiling for having no reads after QC (empty when the gate does not run)
     zero_reads_after_qc = zero_reads_report_ch // zero_reads_after_qc.tsv
 }
