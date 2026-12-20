@@ -262,7 +262,9 @@ FASRC until those artifacts are published and verified.
 ### DNAnexus launch
 
 1. Run FORM's bioBakery MGX workflow through HUMAnN 4 with
-   `run_medi: false` and `humann_save_unaligned_reads: true`.
+   `run_functional_profiling: true`, `run_medi: false` and
+   `humann_save_unaligned_reads: true`. FORM enables integrated MEDI by
+   default, so set `run_medi` explicitly for this two-job workflow.
    If you paused after QC or MetaPhlAn, use the saved MGX session to
    resume through HUMAnN.
 2. Follow the [one-VM MEDI guide](docs/stages/07-medi.md). Start a fresh
