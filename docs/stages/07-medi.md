@@ -4,8 +4,74 @@ MEDI classifies food-derived reads and estimates food abundance and nutrient
 content. FORM owns the MEDI process modules and connects them to bioBakery
 outputs.
 
-**State:** production-tested as MEDI only on kept reads (`--medi_reads`) with the
-one-VM profile `dnanexus_medi_local`:
+**Recommended production workflow on DNAnexus**
+
+1. Run FORM's distributed bioBakery MGX workflow through HUMAnN 4. Include
+   `run_functional_profiling: true`, `run_medi: false` and
+   `humann_save_unaligned_reads: true` in your MGX YAML. If you stopped after
+   QC or MetaPhlAn and saved the cache, use the DNAnexus `resume` input
+   (Nextflow `-resume`) with that MGX session ID to finish HUMAnN.
+   If the FASTAs are already published, skip straight to step 2.
+2. Start a separate `dnanexus_medi_local` job with `--medi_reads` pointing to the
+   published HUMAnN FASTAs. Supply the full expected roster and KneadData counts
+   for cohort accounting. This job does not need the MGX cache or merged tables.
+3. Use one x96 VM per batch. Allow disk space for staged reads and per-read
+   outputs. When splitting a cohort, reconcile the sample roster and merge
+   the per-sample Bracken results across batches before delivery.
+
+The integrated `run_medi: true` path has not been tested in a full DNAnexus run.
+The standalone approach pays the database setup cost once per VM. A fresh
+worker per sample would repeat that cost.
+
+### MEDI on reads an earlier run kept, on one DNAnexus VM
+
+Use an applet built with `--profile dnanexus_medi_local`. Leave `resume`
+blank for this new job. The `medi_reads` input skips MGX. Check the FASTA
+glob against the expected sample IDs before launch. With a roster, a glob
+matching nothing can produce an all-`no_input` cohort.
+
+Save this as `medi.yaml`, replacing the placeholders with your project,
+input files and a fresh output folder. Use a headerless roster with one
+sample ID per line. See [Modeling tables](#modeling-tables) for missing data.
+
+```yaml
+medi_reads: 'dx://project-xxxx:/<run>/humann/humann_v4a/unaligned_reads/*_bowtie2_unaligned.fa'  # or a .txt list
+medi_roster: 'dx://project-xxxx:/<run>/medi_roster.txt'
+medi_kneaddata_counts: 'dx://project-xxxx:/<run>/kneaddata/merged/kneaddata_read_count_table.tsv'
+medi_db_dx: 'project-xxxx:/09_workspaces/gutz/00_software/medi/releases/db-20260310'
+medi_image_dx: 'project-xxxx:file-xxxx'   # form-medi:1.0.1-c1166dc-amd64 (docker save | gzip)
+outdir: 'dx://project-xxxx:/<results>'
+```
+
+Upload the YAML to the target project. Select that project in the CLI and
+replace the applet and uploaded YAML file IDs below. Review the job before
+confirming the launch.
+
+```bash
+dx run applet-xxxx -inextflow_params_file=file-xxxx \
+  --instance-type mem3_ssd1_v2_x96 --priority high
+```
+
+The x96 head has 768 GB RAM and 3.6 TB disk.
+Every task runs on that VM. The first Kraken2 task mounts a 470 GB tmpfs (`medi_tmpfs_size`)
+and downloads the database (415 GiB) into it (~25 min); Kraken2 tasks then share the
+memory-mapped hash (one copy; each task's RSS counts it), up to six at a time with 16 vCPUs each. The hash must stay in RAM: on
+`mem3_ssd1_v2_x64` with the hash in the disk page cache, MARBLES d1 staged 481 GB of reads,
+the hash was evicted, and four Kraken2 tasks ran 15 h without finishing (2026-12-12). DNAnexus's `-GET-ENV` config pass runs no tasks.
+
+Build the applet in a project that allows builds, with dxpy >= 0.422: an applet built with dx
+0.412 bundles an older nextaur plugin and fails in Gutz Main with `ERROR ~ Conversion = '4'` at
+`-GET-ENV`. A Dev-built applet runs in Main. A `.txt` list line is a path, or
+`sample<TAB>path[<TAB>path...]` (several files classified as one sample).
+
+Published: per sample, the filtered Kraken2 report and Bracken D/G/S counts; per run, merged
+D/G/S tables, lineage counts, `food_abundance.csv`, `food_content.csv`, and the
+[modeling tables](#modeling-tables) under `biom/`. To report samples that have no
+retained unaligned reads, list every expected sample in `--medi_roster`. Architeuthis's per-read `.k2` (as large as the reads)
+is published only with `--medi_publish_filtered_k2 true`. MultiQC 1.35 recognises none of the
+filtered reports, so `multiqc_report.html` is optional.
+
+**Run history**
 - DNAnexus Dev (2026-12-11/12): 8 public CHILD samples, food calls matching the AWS
   (nf-reads-profiler) run of the same method.
 - Gutz Main (2026-12-12 to 2026-12-15) ran MARBLES at `690fe82` on
@@ -22,36 +88,14 @@ FORM now does this itself ([issue #33](https://github.com/gutz-technologies/form
 see [Modeling tables](#modeling-tables). The native handling is tested on
 synthetic fixtures only and has not yet been run on DNAnexus.
 
-MEDI inside the full FORM run on DNAnexus is not yet tested.
-
-### MEDI on reads an earlier run kept, on one DNAnexus VM
-
-```yaml
-# run YAML (nextflow_params_file); applet built with --profile dnanexus_medi_local
-medi_reads: 'dx://project-xxxx:/<run>/humann/humann_v4a/unaligned_reads/*_bowtie2_unaligned.fa'  # or a .txt list
-medi_db_dx: 'project-xxxx:/09_workspaces/gutz/00_software/medi/releases/db-20260310'
-medi_image_dx: 'project-xxxx:file-xxxx'   # form-medi:1.0.1-c1166dc-amd64 (docker save | gzip)
-outdir: 'dx://project-xxxx:/<results>'
-```
-
-Launch the head on `--instance-type mem3_ssd1_v2_x96` (768 GB RAM, 3.6 TB disk).
-Every task runs on that VM. The first Kraken2 task mounts a 470 GB tmpfs (`medi_tmpfs_size`)
-and downloads the database (415 GiB) into it (~25 min); Kraken2 tasks then share the
-memory-mapped hash (one copy; each task's RSS counts it), 6 at a time with 16 CPUs, ~25 s per 1 GB sample. The hash must stay in RAM: on
-`mem3_ssd1_v2_x64` with the hash in the disk page cache, MARBLES d1 staged 481 GB of reads,
-the hash was evicted, and four Kraken2 tasks ran 15 h without finishing (2026-12-12). DNAnexus's `-GET-ENV` config pass runs no tasks.
-
-Build the applet in a project that allows builds, with dxpy >= 0.422: an applet built with dx
-0.412 bundles an older nextaur plugin and fails in Gutz Main with `ERROR ~ Conversion = '4'` at
-`-GET-ENV`. A Dev-built applet runs in Main. A `.txt` list line is a path, or
-`sample<TAB>path[<TAB>path...]` (several files classified as one sample).
-
-Published: per sample, the filtered Kraken2 report and Bracken D/G/S counts; per run, merged
-D/G/S tables, lineage counts, `food_abundance.csv`, `food_content.csv`, and the
-[modeling tables](#modeling-tables) under `biom/`. To report samples that have no
-retained unaligned reads, list every expected sample in `--medi_roster`. Architeuthis's per-read `.k2` (as large as the reads)
-is published only with `--medi_publish_filtered_k2 true`. MultiQC 1.35 recognises none of the
-filtered reports, so `multiqc_report.html` is optional.
+**Timing evidence.** In the eight-sample Dev test on x64
+(`job-JGK9f900Z2y4KYZfJKBP9YYJ`), downloading and warming the database took
+about 24.5 minutes. Kraken2 took about 24 seconds per sample with warm data.
+In the x96 test (`job-JGKkVQQ0Z2y9V0P6q3P1KjQg`), Nextflow launched within a
+minute of log initialization. Loading the database into RAM took about 23
+minutes and Kraken2 took 30–84 seconds per sample. These are small test inputs.
+See [PR #28](https://github.com/gutz-technologies/form-nextflow-pipeline/pull/28)
+for the deployment history.
 
 ## Modeling tables
 
