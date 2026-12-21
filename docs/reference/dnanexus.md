@@ -1,6 +1,10 @@
 # DNAnexus interface
 
-Use the `dnanexus_download` profile to configure worker resources, containers,
+For production MEDI, use the [standalone one-VM profile](../stages/07-medi.md)
+(`dnanexus_medi_local`) on retained HUMAnN reads. It stages the database
+from `medi_db_dx` once and shares it across local Kraken2 tasks.
+
+For distributed MGX, use the `dnanexus_download` profile to configure worker resources, containers,
 and reference downloads for DNAnexus. For local runs, see the
 [README](https://github.com/gutz-technologies/form-nextflow-pipeline#quick-start-download-hg39t2t-and-run-kneaddata).
 

@@ -259,14 +259,19 @@ bundle or both tested x86 MEDI images. The current default MEDI images are ARM.
 Do not present the MEDI branch as copy-and-run on an x86 workstation or Harvard
 FASRC until those artifacts are published and verified.
 
-The planned samplesheet module is not implemented.
-
 ### DNAnexus launch
 
-The DNAnexus interface has two launch inputs: `readsdir` and
-`nextflow_params_file`. Put all other settings in the run YAML. Do not use
-`-profile dnanexus` yet. The repository does not contain that profile. See the
-[DNAnexus interface](docs/reference/dnanexus.md) for the deployment state.
+1. Run FORM's bioBakery MGX workflow through HUMAnN 4 with
+   `run_functional_profiling: true`, `run_medi: false` and
+   `humann_save_unaligned_reads: true`. FORM enables integrated MEDI by
+   default, so set `run_medi` explicitly for this two-job workflow.
+   If you paused after QC or MetaPhlAn, use the saved MGX session to
+   resume through HUMAnN.
+2. Follow the [one-VM MEDI guide](docs/stages/07-medi.md). Start a fresh
+   `dnanexus_medi_local` job using the published FASTAs. Leave the DNAnexus
+   `resume` input blank. The VM loads the database once per batch.
+
+See the [DNAnexus interface](docs/reference/dnanexus.md) for applet inputs.
 
 ## Gut-brain modules
 
