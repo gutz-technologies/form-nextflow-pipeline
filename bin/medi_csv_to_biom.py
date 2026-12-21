@@ -196,215 +196,132 @@ def create_food_abundance_biom(df, value_column='relative_abundance',
     return biom_table
 
 
-def create_nutrient_biom(df):
-    """Convert nutrient rows from food_content.csv DataFrame to BIOM format."""
-    # Filter to nutrient rows only
-    nutrient_df = df[df['source_type'] == 'Nutrient'].copy()
-    print(f"Processing {len(nutrient_df)} nutrient rows")
+def content_unit(unit):
+    """The unit string used in observation IDs and metadata: verbatim, trimmed.
+    Units are never converted or normalised beyond whitespace; a missing unit
+    is ''."""
+    return str(unit).strip() if pd.notna(unit) else ''
 
-    # The same nutrient can appear in several units; keep one row, as for compounds
-    if len(nutrient_df) > 0:
-        nutrient_df = filter_compound_duplicates(nutrient_df)
-        print(f"After nutrient duplicate filtering: {len(nutrient_df)}")
+
+def content_observation_id(compound_id, unit):
+    """Observation ID for a food content row: `<compound_id>|<unit>`.
+
+    The ID depends only on the row itself, never on which other units a run
+    happened to see, so tables built independently (one provider, delivery or
+    batch at a time) give the same ID to the same quantity and different IDs to
+    different units. Merging such tables therefore never mixes units within an
+    observation. Raises ValueError/TypeError for a non-integer compound_id."""
+    return f"{int(float(compound_id))}|{content_unit(unit)}"
+
+
+def create_content_biom(df, source_type, table_id, label, row_metadata):
+    """Build the nutrient or compound BIOM table from food_content.csv rows.
+
+    Within a sample, one row is kept per compound (mg/100g preferred, else the
+    first row; see filter_compound_duplicates). Each observation is one
+    (compound_id, unit) pair, so samples whose kept rows differ in unit land in
+    different observations and no observation mixes units. Values are MEDI's
+    `abundance`, unconverted."""
+    content_df = df[df['source_type'] == source_type].copy()
+    print(f"Processing {len(content_df)} {label} rows")
+
+    if len(content_df) > 0:
+        content_df = filter_compound_duplicates(content_df)
+        print(f"After {label} duplicate filtering: {len(content_df)}")
 
     # Filter out rows with missing, NaN, or empty critical data
     valid_mask = (
-        nutrient_df['compound_id'].notna() &
-        nutrient_df['sample_id'].notna() &
-        (nutrient_df['compound_id'].astype(str).str.strip() != '') &
-        (nutrient_df['sample_id'].astype(str).str.strip() != '')
+        content_df['compound_id'].notna() &
+        content_df['sample_id'].notna() &
+        (content_df['compound_id'].astype(str).str.strip() != '') &
+        (content_df['sample_id'].astype(str).str.strip() != '')
     )
-    nutrient_df = nutrient_df[valid_mask]
-    print(f"After cleaning invalid nutrient rows: {len(nutrient_df)}")
+    content_df = content_df[valid_mask]
+    print(f"After cleaning invalid {label} rows: {len(content_df)}")
 
-    if len(nutrient_df) == 0:
-        raise NoData("No valid nutrient data found after filtering")
+    if len(content_df) == 0:
+        raise NoData(f"No valid {label} data found after filtering")
 
-    # Get unique sample and observation IDs
-    sample_ids = sorted(nutrient_df['sample_id'].unique())
-    # Convert compound_id to int, handling numpy strings, floats, and scientific notation
-    compound_ids = []
-    for cid in nutrient_df['compound_id'].unique():
-        if pd.isna(cid):
-            continue
+    sample_ids = sorted(content_df['sample_id'].unique())
+
+    # One observation per (compound_id, unit); metadata from its first row
+    keys = []
+    first_row = {}
+    for _, row in content_df.iterrows():
         try:
-            # Convert to float first (handles scientific notation), then to int
-            compound_id_int = int(float(cid))
-            compound_ids.append(str(compound_id_int))
+            key = content_observation_id(row['compound_id'], row['unit'])
         except (ValueError, TypeError):
-            print(f"Warning: Could not convert compound_id '{cid}' to integer, skipping")
+            print(f"Warning: Could not convert compound_id '{row['compound_id']}' to integer, skipping")
+            keys.append(None)
             continue
-    observation_ids = sorted(compound_ids)
+        keys.append(key)
+        first_row.setdefault(key, row)
+    content_df = content_df.assign(_obs_id=keys)
+    content_df = content_df[content_df['_obs_id'].notna()]
+    if len(content_df) == 0:
+        raise NoData(f"No valid {label} data found after filtering")
 
-    # Create data matrix initialized with zeros
+    # Ordered by compound ID (as before), then unit
+    observation_ids = sorted(first_row, key=lambda k: tuple(k.split('|', 1)))
+
     data_matrix = np.zeros((len(observation_ids), len(sample_ids)))
-
-    # Fill in the data matrix
     sample_id_to_idx = {sid: i for i, sid in enumerate(sample_ids)}
     obs_id_to_idx = {oid: i for i, oid in enumerate(observation_ids)}
+    for _, row in content_df.iterrows():
+        data_matrix[obs_id_to_idx[row['_obs_id']], sample_id_to_idx[row['sample_id']]] = row['abundance']
 
-    for _, row in nutrient_df.iterrows():
-        try:
-            # Convert compound_id consistently
-            compound_id_int = int(float(row['compound_id']))
-            compound_id_str = str(compound_id_int)
-            obs_idx = obs_id_to_idx[compound_id_str]
-            sample_idx = sample_id_to_idx[row['sample_id']]
-            data_matrix[obs_idx, sample_idx] = row['abundance']
-        except (ValueError, TypeError, KeyError) as e:
-            print(f"Warning: Skipping nutrient row with invalid compound_id '{row['compound_id']}': {e}")
-            continue
-
-    # Create sample metadata (empty for food_content as no sample-specific metadata available)
+    # No sample-specific metadata in food_content.csv
     sample_metadata = [{} for _ in sample_ids]
-
-    # Create observation metadata (nutrient-related metadata)
     observation_metadata = []
-    for obs_id_str in observation_ids:
-        # Find matching compound data by converting compound_id to int consistently
-        compound_id = int(obs_id_str)
-        matching_rows = nutrient_df[nutrient_df['compound_id'].apply(lambda x: int(float(x)) if pd.notna(x) else None) == compound_id]
+    for obs_id in observation_ids:
+        compound_id, unit = obs_id.split('|', 1)
+        md = {'compound_id': compound_id, 'unit': unit}
+        md.update(row_metadata(first_row[obs_id]))
+        observation_metadata.append(md)
 
-        if len(matching_rows) > 0:
-            compound_data = matching_rows.iloc[0]
-            observation_metadata.append({
-                'unit': str(compound_data['unit']) if pd.notna(compound_data['unit']) else '',
-                'name': str(compound_data['name']) if pd.notna(compound_data['name']) else ''
-            })
-        else:
-            # Default metadata if no match found
-            observation_metadata.append({
-                'unit': '',
-                'name': f'Compound_{obs_id_str}'
-            })
-
-    # Create BIOM table
-    biom_table = Table(
+    return Table(
         data=data_matrix,
         observation_ids=observation_ids,
         sample_ids=sample_ids,
         observation_metadata=observation_metadata,
         sample_metadata=sample_metadata,
-        table_id='MEDI Food Content - Nutrients',
+        table_id=table_id,
         type='OTU table'
     )
 
-    return biom_table
+
+def _text(row, column):
+    return str(row[column]) if column in row and pd.notna(row[column]) else ''
+
+
+def create_nutrient_biom(df):
+    """Convert nutrient rows from food_content.csv DataFrame to BIOM format."""
+    return create_content_biom(
+        df, 'Nutrient', 'MEDI Food Content - Nutrients', 'nutrient',
+        lambda row: {'name': _text(row, 'name')})
 
 
 def create_compound_biom(df):
     """Convert compound rows from food_content.csv DataFrame to BIOM format."""
-    # Filter to compound rows only
-    compound_df = df[df['source_type'] == 'Compound'].copy()
-    print(f"Processing {len(compound_df)} compound rows")
-
-    # Handle empty compound data
-    if len(compound_df) == 0:
+    if len(df[df['source_type'] == 'Compound']) == 0:
         raise NoData("No compound data found in input")
 
-    # Filter compound duplicates (preferring mg/100g)
-    compound_df = filter_compound_duplicates(compound_df)
-    print(f"After compound duplicate filtering: {len(compound_df)}")
+    def metadata(row):
+        # Taxonomy from kingdom, superclass, class, subclass, name
+        taxonomy = []
+        for level in ['kingdom', 'superclass', 'class', 'subclass', 'name']:
+            if level in row and pd.notna(row[level]) and str(row[level]).strip():
+                taxonomy.append(str(row[level]).strip())
+            else:
+                taxonomy.append('')
+        return {
+            'taxonomy': taxonomy,
+            'name': _text(row, 'name'),
+            'monomer_mass': _text(row, 'monomer_mass'),
+            'CAS': _text(row, 'CAS'),
+        }
 
-    # Filter out rows with missing, NaN, or empty critical data
-    valid_mask = (
-        compound_df['compound_id'].notna() &
-        compound_df['sample_id'].notna() &
-        (compound_df['compound_id'].astype(str).str.strip() != '') &
-        (compound_df['sample_id'].astype(str).str.strip() != '')
-    )
-    compound_df = compound_df[valid_mask]
-    print(f"After cleaning invalid compound rows: {len(compound_df)}")
-
-    if len(compound_df) == 0:
-        raise NoData("No valid compound data found after filtering")
-
-    # Get unique sample and observation IDs
-    sample_ids = sorted(compound_df['sample_id'].unique())
-    # Convert compound_id to int, handling numpy strings, floats, and scientific notation
-    compound_ids = []
-    for cid in compound_df['compound_id'].unique():
-        if pd.isna(cid):
-            continue
-        try:
-            # Convert to float first (handles scientific notation), then to int
-            compound_id_int = int(float(cid))
-            compound_ids.append(str(compound_id_int))
-        except (ValueError, TypeError):
-            print(f"Warning: Could not convert compound_id '{cid}' to integer, skipping")
-            continue
-    observation_ids = sorted(compound_ids)
-
-    # Create data matrix initialized with zeros
-    data_matrix = np.zeros((len(observation_ids), len(sample_ids)))
-
-    # Fill in the data matrix
-    sample_id_to_idx = {sid: i for i, sid in enumerate(sample_ids)}
-    obs_id_to_idx = {oid: i for i, oid in enumerate(observation_ids)}
-
-    for _, row in compound_df.iterrows():
-        try:
-            # Convert compound_id consistently
-            compound_id_int = int(float(row['compound_id']))
-            compound_id_str = str(compound_id_int)
-            obs_idx = obs_id_to_idx[compound_id_str]
-            sample_idx = sample_id_to_idx[row['sample_id']]
-            data_matrix[obs_idx, sample_idx] = row['abundance']
-        except (ValueError, TypeError, KeyError) as e:
-            print(f"Warning: Skipping compound row with invalid compound_id '{row['compound_id']}': {e}")
-            continue
-
-    # Create sample metadata (empty for food_content as no sample-specific metadata available)
-    sample_metadata = [{} for _ in sample_ids]
-
-    # Create observation metadata (compound-related metadata)
-    observation_metadata = []
-    for obs_id_str in observation_ids:
-        # Find matching compound data by converting compound_id to int consistently
-        compound_id = int(obs_id_str)
-        matching_rows = compound_df[compound_df['compound_id'].apply(lambda x: int(float(x)) if pd.notna(x) else None) == compound_id]
-
-        if len(matching_rows) > 0:
-            compound_data = matching_rows.iloc[0]
-
-            # Build taxonomy from kingdom, superclass, class, subclass, name
-            taxonomy_levels = ['kingdom', 'superclass', 'class', 'subclass', 'name']
-            taxonomy = []
-            for level in taxonomy_levels:
-                if level in compound_data and pd.notna(compound_data[level]) and str(compound_data[level]).strip():
-                    taxonomy.append(str(compound_data[level]).strip())
-                else:
-                    taxonomy.append('')
-
-            observation_metadata.append({
-                'taxonomy': taxonomy,
-                'unit': str(compound_data['unit']) if pd.notna(compound_data['unit']) else '',
-                'name': str(compound_data['name']) if pd.notna(compound_data['name']) else '',
-                'monomer_mass': str(compound_data['monomer_mass']) if pd.notna(compound_data['monomer_mass']) else '',
-                'CAS': str(compound_data['CAS']) if pd.notna(compound_data['CAS']) else ''
-            })
-        else:
-            # Default metadata if no match found
-            observation_metadata.append({
-                'taxonomy': ['', '', '', '', ''],
-                'unit': '',
-                'name': f'Compound_{obs_id_str}',
-                'monomer_mass': '',
-                'CAS': ''
-            })
-
-    # Create BIOM table
-    biom_table = Table(
-        data=data_matrix,
-        observation_ids=observation_ids,
-        sample_ids=sample_ids,
-        observation_metadata=observation_metadata,
-        sample_metadata=sample_metadata,
-        table_id='MEDI Food Content - Compounds',
-        type='OTU table'
-    )
-
-    return biom_table
+    return create_content_biom(df, 'Compound', 'MEDI Food Content - Compounds', 'compound', metadata)
 
 
 def build(create, df, table_id):

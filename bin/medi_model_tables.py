@@ -5,8 +5,8 @@ sample, plus a per-sample status table.
 
     medi_food_abundance.biom            MEDI relative_abundance per food (unchanged meaning)
     medi_food_reads.biom                Bracken-estimated reads per food (same food IDs)
-    medi_food_content_nutrients.biom    nutrient content, `unit` per observation
-    medi_food_content_compounds.biom    compound content, `unit` per observation
+    medi_food_content_nutrients.biom    nutrient content, one `unit` per observation (ID <compound_id>|<unit>)
+    medi_food_content_compounds.biom    compound content, one `unit` per observation (ID <compound_id>|<unit>)
     medi_sample_status.tsv              status, input and denominators per sample
     medi_no_input.tsv                   the samples MEDI had no reads for
     medi_table_definitions.tsv          what each table and metadata field means
@@ -59,10 +59,15 @@ DEFINITIONS = [
      'and cells as medi_food_abundance.biom. A taxon matched by several foods counts toward each.'),
     ('medi_food_content_nutrients.biom', 'table',
      'Nutrient content of the sample\'s food mixture: sum over matched foods of the food\'s share '
-     'of food reads times its standard content, in the observation\'s `unit`. One unit per '
-     'nutrient (mg/100g preferred). Same values as the Nutrient rows of food_content.csv.'),
+     'of food reads times its standard content, in the observation\'s `unit`. Each sample keeps '
+     'one row per nutrient (mg/100g preferred, else the first). Each observation is one '
+     '(compound_id, unit) pair, ID `<compound_id>|<unit>`, so no observation mixes units and '
+     'values are never converted. Same values as the Nutrient rows of food_content.csv.'),
     ('medi_food_content_compounds.biom', 'table',
      'As the nutrient table, for the Compound rows of food_content.csv.'),
+    ('compound_id', 'observation metadata',
+     'Nutrient and compound tables: MEDI\'s compound_id, without the unit. Observations with the '
+     'same compound_id and different `unit` are the same substance in units that must not be summed.'),
     ('medi_status', 'sample metadata',
      'observed: MEDI ran and called at least one food. no_food_hits: MEDI ran on the sample\'s '
      'reads and called no food (zero column). no_input: no reads to classify (zero column).'),

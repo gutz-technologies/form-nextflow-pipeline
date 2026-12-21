@@ -136,13 +136,15 @@ class MixedCohort(ModelCase):
     def test_units_and_definitions_kept(self):
         self.mixed()
         nut = self.table('medi_food_content_nutrients.biom')
-        self.assertEqual(list(nut.ids('observation')), ['1'])
-        md = nut.metadata('1', 'observation')
-        self.assertEqual((md['unit'], md['name'], md['source_type']), ('mg/100g', 'Proteins', 'Nutrient'))
+        # synA reports Proteins in mg/100g and g/100g: the mg/100g row is kept.
+        self.assertEqual(list(nut.ids('observation')), ['1|mg/100g'])
+        md = nut.metadata('1|mg/100g', 'observation')
+        self.assertEqual((md['compound_id'], md['unit'], md['name'], md['source_type']),
+                         ('1', 'mg/100g', 'Proteins', 'Nutrient'))
         self.assertAlmostEqual(nut.data('synA', dense=True)[0], 13333.3333333333)
         cmp_ = self.table('medi_food_content_compounds.biom')
-        self.assertEqual(cmp_.metadata('9001', 'observation')['unit'], 'mg/100g')
-        self.assertEqual(cmp_.metadata('9001', 'observation')['CAS'], '000-00-1')
+        self.assertEqual(cmp_.metadata('9001|mg/100g', 'observation')['unit'], 'mg/100g')
+        self.assertEqual(cmp_.metadata('9001|mg/100g', 'observation')['CAS'], '000-00-1')
         defs = pd.read_csv(os.path.join(self.out, 'medi_table_definitions.tsv'), sep='\t')
         self.assertTrue({'medi_food_reads.biom', 'medi_status', 'total_reads'} <= set(defs['name']))
 
