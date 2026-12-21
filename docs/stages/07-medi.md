@@ -78,7 +78,7 @@ keep `name` and `unit`, and gain `compound_id` and `source_type`.
 ### Content units
 
 MEDI can report one nutrient or compound in several units. In each sample,
-the tables keep one row per compound: the mg/100g row if there is one,
+the tables keep one row per compound. They use the first mg/100g row if available,
 otherwise the first row. Values are MEDI's `abundance` and are never
 converted.
 
@@ -88,17 +88,21 @@ Each observation is one compound in one unit. Its ID is
 has two observations, and each sample has a value in only one of them. No
 observation mixes units.
 
-The ID depends only on the row, not on which other units the run saw. Tables
-built separately, such as one per provider or delivery, can be merged by ID:
-the same compound in the same unit lines up, and different units stay
-apart. Do not sum observations that share a `compound_id` but differ in
-`unit`.
+Use the observation metadata fields `compound_id` and `unit` when reading
+the table. The ID uses percent encoding for non-ASCII characters and
+reserved characters such as `%` and `|`. For example, the unit `α-TE`
+appears as `%CE%B1-TE` in the ID and as `α-TE` in the metadata.
+
+Providers and deliveries use the same IDs for matching quantities even
+when a provider reports only one unit. Do not sum rows across units.
+A zero in an alternate unit row can mean the sample used a different unit.
 
 Runs before this change used the bare `compound_id` as the ID and labelled it
 with the first unit seen, even when other samples' values were in another
 unit. Those tables can mix units within an observation. Their IDs do not
 match the new IDs, so rebuild them from the published `food_content.csv`
-with `bin/medi_model_tables.py` rather than merging old and new tables.
+and the original roster, completion evidence and counts using
+`bin/medi_model_tables.py`. Avoid mixing old and new tables.
 Food abundance and food reads IDs are unchanged.
 
 ### Samples and status
@@ -201,12 +205,11 @@ MultiQC report are QC outputs. They are not part of the modeling contract.
 - `tests/test_medi_model_tables.py` (Python `unittest`) covers mixed,
   all-no-input and all-no-hit cohorts, failed or partial samples, missing
   denominators, KneadData parsing, the local entrypoint and the original
-  converter.
-- `tests/test_medi_content_units.py` covers content units with synthetic
-  rows: mixed units across samples, the mg/100g preference, separately built
-  tables with different single units, and preserved values and missingness. Its fixtures in `tests/medi_model/` are synthetic. The two CSVs
+  converter. Its fixtures in `tests/medi_model/` are synthetic. The two CSVs
   were written by MEDI 1.0.1's `quantify.R` from the made-up tables in
   `tests/medi_model/quantify_input/`.
+- `tests/test_medi_content_units.py` checks mixed units, provider joins,
+  record selection and Unicode units after writing and reading BIOM files.
 - `tests/check_medi_roster.sh` stub-runs `--medi_reads` with `--medi_roster`,
   checks the roster guard, and runs the real modeling step for an
   all-no-input cohort.

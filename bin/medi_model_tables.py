@@ -61,8 +61,8 @@ DEFINITIONS = [
      'Nutrient content of the sample\'s food mixture: sum over matched foods of the food\'s share '
      'of food reads times its standard content, in the observation\'s `unit`. Each sample keeps '
      'one row per nutrient (mg/100g preferred, else the first). Each observation is one '
-     '(compound_id, unit) pair, ID `<compound_id>|<unit>`, so no observation mixes units and '
-     'values are never converted. Same values as the Nutrient rows of food_content.csv.'),
+     '(compound_id, unit) pair, ID `<compound_id>|<percent-encoded unit>`. Read the unit from metadata. The '
+     'values come from the selected Nutrient rows of food_content.csv without conversion.'),
     ('medi_food_content_compounds.biom', 'table',
      'As the nutrient table, for the Compound rows of food_content.csv.'),
     ('compound_id', 'observation metadata',

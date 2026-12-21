@@ -108,7 +108,7 @@ jobs:
       - name: MEDI modeling tables (statuses, zero columns, denominators)
         run: |
           python3 -m pip install --quiet pandas numpy biom-format h5py
-          python3 -m unittest -v tests/test_medi_model_tables.py
+          python3 -m unittest -v tests/test_medi_model_tables.py tests/test_medi_content_units.py
 
       - name: MEDI only with an expected-sample roster (--medi_roster)
         run: tests/check_medi_roster.sh

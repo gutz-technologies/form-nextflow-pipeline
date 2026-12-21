@@ -13,6 +13,10 @@ import math
 import os
 import sys
 import unittest
+import tempfile
+
+import biom
+from biom.util import biom_open
 
 import numpy as np
 import pandas as pd
@@ -143,6 +147,30 @@ class Preserved(unittest.TestCase):
         self.assertEqual(t.get_value_by_ids('9001|mg/100g', 's2'), 1.25)
         self.assertEqual(t.get_value_by_ids('9003|', 's1'), 4.0)
         self.assertEqual(t.metadata('9003|', 'observation')['unit'], '')
+
+    def test_unicode_and_literal_escape_round_trip(self):
+        for kind, builder in [('Nutrient', conv.create_nutrient_biom),
+                              ('Compound', conv.create_compound_biom)]:
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as work:
+                table = builder(content([('001', 8, kind, 'α-TE', 2.0),
+                                         ('002', 8, kind, '%CE%B1-TE', 7.0),
+                                         ('003', 8, kind, 'other|unit', 4.0)]))
+                path = os.path.join(work, 'content.biom')
+                with biom_open(path, 'w') as handle:
+                    table.to_hdf5(handle, 'test')
+                saved = biom.load_table(path)
+                for key, unit, sample, value in [
+                        ('8|%CE%B1-TE', 'α-TE', '001', 2.0),
+                        ('8|%25CE%25B1-TE', '%CE%B1-TE', '002', 7.0),
+                        ('8|other%7Cunit', 'other|unit', '003', 4.0)]:
+                    self.assertEqual(saved.metadata(key, 'observation')['unit'], unit)
+                    self.assertEqual(saved.get_value_by_ids(key, sample), value)
+
+    def test_prefer_first_canonical_unit_after_trimming(self):
+        t = conv.create_compound_biom(content([('s', 1, 'Compound', 'ppb', 3),
+                                              ('s', 1, 'Compound', ' mg/100g ', 4),
+                                              ('s', 1, 'Compound', 'mg/100g', 5)]))
+        self.assertEqual(cells(t), {('1|mg/100g', 's'): 4.0})
 
     def test_bad_compound_id_skipped(self):
         df = content([('s1', 'not-a-number', 'Compound', 'mg/100g', 1.0),

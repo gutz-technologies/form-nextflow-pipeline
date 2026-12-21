@@ -5,6 +5,7 @@ Supports both food_abundance.csv and food_content.csv formats.
 """
 
 import argparse
+from urllib.parse import quote
 import pandas as pd
 import numpy as np
 from biom import Table
@@ -50,25 +51,13 @@ def filter_duplicates(df):
 
 def filter_compound_duplicates(df):
     """Filter compound duplicates, preferentially keeping mg/100g units."""
-    # Group by sample_id and compound_id
-    grouped = df.groupby(['sample_id', 'compound_id'])
-
-    filtered_rows = []
-    for (sample_id, compound_id), group in grouped:
-        if len(group) > 1:
-            # Multiple rows for same compound in same sample
-            # Prefer mg/100g unit if available
-            mg_100g_rows = group[group['unit'] == 'mg/100g']
-            if len(mg_100g_rows) > 0:
-                filtered_rows.append(mg_100g_rows.iloc[0])
-            else:
-                # No mg/100g, just take the first one
-                filtered_rows.append(group.iloc[0])
-        else:
-            # Single row, keep it
-            filtered_rows.append(group.iloc[0])
-
-    return pd.DataFrame(filtered_rows).reset_index(drop=True)
+    # Stable selection without a Python loop over every sample/compound.
+    # Keep the original order among equally preferred records.
+    df = df.dropna(subset=['sample_id', 'compound_id']).copy()
+    df['unit'] = df['unit'].map(content_unit)
+    preferred = df['unit'].eq('mg/100g')
+    return pd.concat([df[preferred], df[~preferred]]).drop_duplicates(
+        ['sample_id', 'compound_id'], keep='first').reset_index(drop=True)
 
 
 def create_food_abundance_biom(df, value_column='relative_abundance',
@@ -211,7 +200,12 @@ def content_observation_id(compound_id, unit):
     batch at a time) give the same ID to the same quantity and different IDs to
     different units. Merging such tables therefore never mixes units within an
     observation. Raises ValueError/TypeError for a non-integer compound_id."""
-    return f"{int(float(compound_id))}|{content_unit(unit)}"
+    # biom-format decodes HDF5 IDs as ASCII. Escape '%' and '|' too so
+    # e.g. a literal "%CE%B1" remains distinct from the Greek letter alpha.
+    numeric = float(compound_id)
+    if not numeric.is_integer():
+        raise ValueError("expected an integer compound ID")
+    return f"{int(numeric)}|{quote(content_unit(unit))}"
 
 
 def create_content_biom(df, source_type, table_id, label, row_metadata):
@@ -274,7 +268,8 @@ def create_content_biom(df, source_type, table_id, label, row_metadata):
     sample_metadata = [{} for _ in sample_ids]
     observation_metadata = []
     for obs_id in observation_ids:
-        compound_id, unit = obs_id.split('|', 1)
+        compound_id = obs_id.split('|', 1)[0]
+        unit = first_row[obs_id]['unit']
         md = {'compound_id': compound_id, 'unit': unit}
         md.update(row_metadata(first_row[obs_id]))
         observation_metadata.append(md)
@@ -354,7 +349,7 @@ def main():
         # Read CSV file; a study with no food hits can leave it empty
         print(f"Reading CSV file: {args.input_csv}")
         try:
-            df = pd.read_csv(args.input_csv)
+            df = pd.read_csv(args.input_csv, dtype={'sample_id': str})
         except pd.errors.EmptyDataError:
             df = pd.DataFrame()
         print(f"Loaded {len(df)} rows with columns: {list(df.columns)}")
