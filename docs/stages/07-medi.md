@@ -63,8 +63,8 @@ MEDI writes these files to `<outdir>/medi/biom/`. They are built after
 | --- | --- |
 | `medi_food_abundance.biom` | MEDI's `relative_abundance` per food. The values are the same as in earlier runs. |
 | `medi_food_reads.biom` | MEDI's Bracken-estimated `reads` per food. Food IDs and cells match the abundance table. |
-| `medi_food_content_nutrients.biom` | Nutrient content in each observation's `unit`. One unit is kept per nutrient, preferring mg/100g. |
-| `medi_food_content_compounds.biom` | Compound content in each observation's `unit`. |
+| `medi_food_content_nutrients.biom` | Nutrient content in each observation's `unit`. See [content units](#content-units). |
+| `medi_food_content_compounds.biom` | Compound content in each observation's `unit`. See [content units](#content-units). |
 | `medi_sample_status.tsv` | One row per expected sample, with the status, input and denominators. `NA` marks a missing value. |
 | `medi_no_input.tsv` | The samples that had no input, each with a reason. |
 | `medi_table_definitions.tsv` | A definition of each table and metadata field. |
@@ -73,7 +73,37 @@ For each food, the reads value is the reads of the food's matched taxon.
 `relative_abundance` equals `reads / total_reads`. If several foods match
 one taxon, each food gets that taxon's reads. A column of the reads table can
 therefore sum to more than `total_reads`. Nutrient and compound observations
-keep `name` and `unit`, and gain `source_type`.
+keep `name` and `unit`, and gain `compound_id` and `source_type`.
+
+### Content units
+
+MEDI can report one nutrient or compound in several units. In each sample,
+the tables keep one row per compound. They use the first mg/100g row if available,
+otherwise the first row. Values are MEDI's `abundance` and are never
+converted.
+
+Each observation is one compound in one unit. Its ID is
+`<compound_id>|<unit>`, for example `9001|mg/100g`. A missing unit gives
+`9001|`. If one sample keeps mg/100g and another keeps mg/kg, the compound
+has two observations, and each sample has a value in only one of them. No
+observation mixes units.
+
+Use the observation metadata fields `compound_id` and `unit` when reading
+the table. The ID uses percent encoding for non-ASCII characters and
+reserved characters such as `%` and `|`. For example, the unit `α-TE`
+appears as `%CE%B1-TE` in the ID and as `α-TE` in the metadata.
+
+Providers and deliveries use the same IDs for matching quantities even
+when a provider reports only one unit. Do not sum rows across units.
+A zero in an alternate unit row can mean the sample used a different unit.
+
+Runs before this change used the bare `compound_id` as the ID and labelled it
+with the first unit seen, even when other samples' values were in another
+unit. Those tables can mix units within an observation. Their IDs do not
+match the new IDs, so rebuild them from the published `food_content.csv`
+and the original roster, completion evidence and counts using
+`bin/medi_model_tables.py`. Avoid mixing old and new tables.
+Food abundance and food reads IDs are unchanged.
 
 ### Samples and status
 
@@ -178,6 +208,8 @@ MultiQC report are QC outputs. They are not part of the modeling contract.
   converter. Its fixtures in `tests/medi_model/` are synthetic. The two CSVs
   were written by MEDI 1.0.1's `quantify.R` from the made-up tables in
   `tests/medi_model/quantify_input/`.
+- `tests/test_medi_content_units.py` checks mixed units, provider joins,
+  record selection and Unicode units after writing and reading BIOM files.
 - `tests/check_medi_roster.sh` stub-runs `--medi_reads` with `--medi_roster`,
   checks the roster guard, and runs the real modeling step for an
   all-no-input cohort.
